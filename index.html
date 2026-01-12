@@ -1,0 +1,724 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MockingBird - Location Mocking for Android</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Orbitron:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar" id="navbar">
+        <div class="nav-container">
+            <div class="logo">
+                <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+                <span class="logo-text">MockingBird</span>
+            </div>
+            <ul class="nav-menu" id="navMenu">
+                <li><a href="#home" class="nav-link active">Home</a></li>
+                <li><a href="#about" class="nav-link">About</a></li>
+                <li><a href="#privacy" class="nav-link">Privacy Policy</a></li>
+            </ul>
+            <button class="nav-toggle" id="navToggle" aria-label="Toggle navigation">
+                <span></span>
+                <span></span>
+                <span></span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- Home Section -->
+    <section id="home" class="section active">
+        <div class="hero">
+            <div class="hero-background">
+                <div class="gradient-orb orb-1"></div>
+                <div class="gradient-orb orb-2"></div>
+                <div class="gradient-orb orb-3"></div>
+            </div>
+            <div class="hero-content">
+                <div class="hero-badge">
+                    <span class="badge-icon">🚀</span>
+                    <span>Android Location Mocking</span>
+                </div>
+                <h1 class="hero-title">
+                    <span class="title-line">Mock Your Location</span>
+                    <span class="title-line gradient-text">With Precision</span>
+                </h1>
+                <p class="hero-description">
+                    Advanced location mocking for Android developers, testers, and privacy-conscious users. 
+                    Take control of your location data with powerful features and intuitive controls.
+                </p>
+                <div class="hero-buttons">
+                    <button class="btn btn-primary" onclick="scrollToSection('about')">
+                        <span>Learn More</span>
+                        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
+                            <path d="M7.5 15L12.5 10L7.5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                    </button>
+                    <button class="btn btn-secondary" onclick="scrollToSection('privacy')">
+                        <span>Privacy Policy</span>
+                    </button>
+                </div>
+            </div>
+            <div class="hero-visual">
+                <div class="phone-mockup">
+                    <div class="phone-screen">
+                        <div class="map-preview">
+                            <div class="map-grid"></div>
+                            <div class="location-pin"></div>
+                            <div class="route-line"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Features Section -->
+        <div class="features-section">
+            <div class="container">
+                <h2 class="section-title">Powerful Features</h2>
+                <div class="features-grid">
+                    <div class="feature-card" data-aos="fade-up">
+                        <div class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                <circle cx="12" cy="10" r="3"></circle>
+                            </svg>
+                        </div>
+                        <h3>Precise Location Control</h3>
+                        <p>Mock your location with GPS-level precision. Set coordinates manually or use the interactive map.</p>
+                    </div>
+                    <div class="feature-card" data-aos="fade-up" data-delay="100">
+                        <div class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path>
+                                <polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline>
+                                <line x1="12" y1="22.08" x2="12" y2="12"></line>
+                            </svg>
+                        </div>
+                        <h3>Offline Maps</h3>
+                        <p>Download map regions for offline use. Navigate and plan routes without internet connectivity.</p>
+                    </div>
+                    <div class="feature-card" data-aos="fade-up" data-delay="200">
+                        <div class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"></path>
+                                <path d="M12 2v6m0 4v6"></path>
+                            </svg>
+                        </div>
+                        <h3>Auto-Mock Zones</h3>
+                        <p>Create geofence zones that automatically trigger location mocking when you enter them.</p>
+                    </div>
+                    <div class="feature-card" data-aos="fade-up" data-delay="300">
+                        <div class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <polyline points="22 12 18 12 15 21 9 3 6 12 2 12"></polyline>
+                            </svg>
+                        </div>
+                        <h3>Route Planning</h3>
+                        <p>Plan and simulate routes between locations. Follow routes with automatic location updates.</p>
+                    </div>
+                    <div class="feature-card" data-aos="fade-up" data-delay="400">
+                        <div class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <circle cx="12" cy="12" r="10"></circle>
+                                <polyline points="12 6 12 12 16 14"></polyline>
+                            </svg>
+                        </div>
+                        <h3>Joystick Control</h3>
+                        <p>Intuitive joystick overlay for smooth location movement. Perfect for testing and navigation.</p>
+                    </div>
+                    <div class="feature-card" data-aos="fade-up" data-delay="500">
+                        <div class="feature-icon">
+                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+                            </svg>
+                        </div>
+                        <h3>Privacy First</h3>
+                        <p>All data processed locally. No tracking, no analytics, no data collection. Your privacy is protected.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- About Section -->
+    <section id="about" class="section">
+        <div class="container">
+            <div class="about-content">
+                <div class="about-text">
+                    <div class="section-header">
+                        <span class="section-label">About Us</span>
+                        <h2 class="section-title">Built for Developers, Testers, and Privacy Advocates</h2>
+                    </div>
+                    <div class="about-description">
+                        <p>
+                            MockingBird is a powerful Android application designed to give you complete control over your location data. 
+                            Whether you're a developer testing location-based features, a privacy-conscious user, or someone who needs 
+                            to simulate different locations, MockingBird provides the tools you need.
+                        </p>
+                        <p>
+                            Our app combines advanced location mocking capabilities with an intuitive interface, making it easy to 
+                            set custom locations, plan routes, and create automated geofence zones. All processing happens locally 
+                            on your device, ensuring your privacy and data security.
+                        </p>
+                    </div>
+                    <div class="about-features">
+                        <div class="about-feature-item">
+                            <div class="feature-check">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
+                            <div>
+                                <h4>100% Local Processing</h4>
+                                <p>All location data and settings stay on your device</p>
+                            </div>
+                        </div>
+                        <div class="about-feature-item">
+                            <div class="feature-check">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
+                            <div>
+                                <h4>Open Source Maps</h4>
+                                <p>Powered by OpenStreetMap for reliable, free map data</p>
+                            </div>
+                        </div>
+                        <div class="about-feature-item">
+                            <div class="feature-check">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
+                            <div>
+                                <h4>Developer Friendly</h4>
+                                <p>Perfect for testing location-based applications</p>
+                            </div>
+                        </div>
+                        <div class="about-feature-item">
+                            <div class="feature-check">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3">
+                                    <polyline points="20 6 9 17 4 12"></polyline>
+                                </svg>
+                            </div>
+                            <div>
+                                <h4>No Tracking</h4>
+                                <p>Zero analytics, zero data collection, zero tracking</p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="about-visual">
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-number">100%</div>
+                            <div class="stat-label">Local Processing</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">0</div>
+                            <div class="stat-label">Data Collection</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">∞</div>
+                            <div class="stat-label">Offline Maps</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-number">24/7</div>
+                            <div class="stat-label">Background Support</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Privacy Policy Section -->
+    <section id="privacy" class="section">
+        <div class="container">
+            <div class="privacy-content">
+                <div class="section-header">
+                    <span class="section-label">Privacy Policy</span>
+                    <h2 class="section-title">Your Privacy Matters</h2>
+                    <p class="section-subtitle">
+                        <strong>Effective Date:</strong> <span id="effectiveDate"></span><br>
+                        <strong>Last Updated:</strong> <span id="currentDate"></span>
+                    </p>
+                </div>
+
+                <div class="privacy-policy">
+                    <div class="policy-section">
+                        <h3>1. Agreement to Terms</h3>
+                        <p>By installing, accessing, or using the MockingBird mobile application ("App," "Application," "Service," "we," "us," or "our"), you agree to this Privacy Policy. If you do not agree, do not use the App.</p>
+                        <p>This Privacy Policy is a legally binding agreement between you ("User," "you," or "your") and the App provider. It governs the collection, use, disclosure, and protection of information in connection with the App.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>2. Definitions</h3>
+                        <ul>
+                            <li><strong>"App"</strong> means the MockingBird Android application.</li>
+                            <li><strong>"Personal Data"</strong> means information that identifies, relates to, describes, or is reasonably capable of being associated with you.</li>
+                            <li><strong>"Location Data"</strong> means GPS coordinates, geographic positions, and related location information.</li>
+                            <li><strong>"Service Provider"</strong> means third parties that assist in operating the App or providing services.</li>
+                            <li><strong>"User Data"</strong> means all data collected, generated, or processed through your use of the App.</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>3. Information We Collect</h3>
+                        
+                        <h4>3.1 Location Information</h4>
+                        <p><strong>Collection:</strong></p>
+                        <ul>
+                            <li>Real-time GPS coordinates from your device</li>
+                            <li>Location data when using:
+                                <ul>
+                                    <li>Recenter button functionality</li>
+                                    <li>Route planning features</li>
+                                    <li>Auto-Mock Zones geofence monitoring</li>
+                                    <li>Route following and progress tracking</li>
+                                </ul>
+                            </li>
+                            <li>Location data is collected via Android Location Services (GPS and Network providers)</li>
+                        </ul>
+                        <p><strong>Purpose:</strong></p>
+                        <ul>
+                            <li>Provide location mocking functionality</li>
+                            <li>Display your current location on maps</li>
+                            <li>Enable route planning and following</li>
+                            <li>Monitor location for Auto-Mock Zones feature</li>
+                            <li>Compare real location with mocked location during route following</li>
+                        </ul>
+                        <p><strong>Retention:</strong></p>
+                        <ul>
+                            <li>Location data is processed in real-time and not permanently stored</li>
+                            <li>Historical location data may be cached temporarily in device memory</li>
+                            <li>You may clear cached location data by clearing app data</li>
+                        </ul>
+
+                        <h4>3.2 Map and Route Data</h4>
+                        <p><strong>Collection:</strong></p>
+                        <ul>
+                            <li>Map tiles downloaded from OpenStreetMap servers</li>
+                            <li>Route information calculated between locations</li>
+                            <li>Geofence zone configurations you create</li>
+                            <li>Cached route data for offline use</li>
+                        </ul>
+                        <p><strong>Purpose:</strong></p>
+                        <ul>
+                            <li>Display maps and navigation information</li>
+                            <li>Provide route planning and following functionality</li>
+                            <li>Enable offline map functionality</li>
+                            <li>Store user-configured Auto-Mock Zones</li>
+                        </ul>
+                        <p><strong>Retention:</strong></p>
+                        <ul>
+                            <li>Map tiles cached locally until manually deleted or cache expiration</li>
+                            <li>Route data cached locally until manually cleared</li>
+                            <li>Zone configurations stored locally until deleted by user</li>
+                        </ul>
+
+                        <h4>3.3 Device and Technical Information</h4>
+                        <p><strong>Collection:</strong></p>
+                        <ul>
+                            <li>Device permissions status</li>
+                            <li>App usage patterns (stored locally)</li>
+                            <li>Network connectivity status</li>
+                            <li>Android version and device model (for compatibility)</li>
+                        </ul>
+                        <p><strong>Purpose:</strong></p>
+                        <ul>
+                            <li>Ensure proper app functionality</li>
+                            <li>Manage permissions and features</li>
+                            <li>Provide technical support</li>
+                            <li>Optimize app performance</li>
+                        </ul>
+                        <p><strong>Retention:</strong></p>
+                        <ul>
+                            <li>Stored locally on device</li>
+                            <li>Deleted when app is uninstalled</li>
+                        </ul>
+
+                        <h4>3.4 App Preferences and Settings</h4>
+                        <p><strong>Collection:</strong></p>
+                        <ul>
+                            <li>User preferences and configurations</li>
+                            <li>Settings selections</li>
+                            <li>App state information</li>
+                            <li>Offline map region selections</li>
+                        </ul>
+                        <p><strong>Purpose:</strong></p>
+                        <ul>
+                            <li>Maintain your app preferences</li>
+                            <li>Restore app state between sessions</li>
+                            <li>Remember your settings and configurations</li>
+                        </ul>
+                        <p><strong>Retention:</strong></p>
+                        <ul>
+                            <li>Stored locally using Android SharedPreferences</li>
+                            <li>Retained until app is uninstalled or data is cleared</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>4. How We Use Your Information</h3>
+                        
+                        <h4>4.1 Primary Uses</h4>
+                        <p>We use collected information to:</p>
+                        <ul>
+                            <li>Provide location mocking services</li>
+                            <li>Display maps and location information</li>
+                            <li>Enable route planning and following</li>
+                            <li>Monitor location for Auto-Mock Zones feature</li>
+                            <li>Process geocoding requests (converting coordinates to addresses)</li>
+                            <li>Maintain app functionality and user preferences</li>
+                            <li>Provide offline map capabilities</li>
+                        </ul>
+
+                        <h4>4.2 Third-Party Service Integration</h4>
+                        <p><strong>OSRM Routing Service:</strong></p>
+                        <ul>
+                            <li>When you plan routes, start and end coordinates are transmitted to router.project-osrm.org</li>
+                            <li>This is necessary to calculate routes that follow real roads</li>
+                            <li>Routes are cached locally after calculation</li>
+                            <li>OSRM is a public service; no authentication is required</li>
+                            <li>OSRM's privacy practices are governed by their own policies</li>
+                        </ul>
+                        <p><strong>OpenStreetMap:</strong></p>
+                        <ul>
+                            <li>Map tiles are downloaded from OpenStreetMap tile servers</li>
+                            <li>Your IP address may be visible to OpenStreetMap servers during tile requests</li>
+                            <li>Tiles are cached locally for offline use</li>
+                            <li>OpenStreetMap's privacy practices are governed by their own policies</li>
+                        </ul>
+                        <p><strong>Android Geocoding Service:</strong></p>
+                        <ul>
+                            <li>Address lookups use Android's built-in Geocoder</li>
+                            <li>Geocoding is processed locally on your device</li>
+                            <li>No location data is transmitted to external services for geocoding</li>
+                        </ul>
+
+                        <h4>4.3 Data Processing Location</h4>
+                        <ul>
+                            <li>All data processing occurs on your device or on servers operated by third-party service providers (OSRM, OpenStreetMap)</li>
+                            <li>We do not operate our own servers for data processing</li>
+                            <li>No data is transmitted to servers we control</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>5. Data Sharing and Disclosure</h3>
+                        
+                        <h4>5.1 No Sale of Data</h4>
+                        <p>We do not sell, rent, lease, or trade your Personal Data or Location Data to third parties for commercial purposes.</p>
+
+                        <h4>5.2 Service Providers</h4>
+                        <p>We may share information with:</p>
+                        <ul>
+                            <li><strong>OSRM Routing Service</strong>: Start and end coordinates for route calculation</li>
+                            <li><strong>OpenStreetMap</strong>: IP address and requested tile coordinates for map tile delivery</li>
+                            <li>These services are necessary for App functionality</li>
+                        </ul>
+
+                        <h4>5.3 Legal Requirements</h4>
+                        <p>We may disclose information if required by law, court order, or government request, or to:</p>
+                        <ul>
+                            <li>Comply with legal obligations</li>
+                            <li>Protect our rights, property, or safety</li>
+                            <li>Prevent fraud or security issues</li>
+                            <li>Respond to government requests</li>
+                        </ul>
+
+                        <h4>5.4 Business Transfers</h4>
+                        <p>In the event of a merger, acquisition, or sale, your information may be transferred as part of that transaction, subject to this Privacy Policy.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>6. Data Security</h3>
+                        
+                        <h4>6.1 Security Measures</h4>
+                        <ul>
+                            <li>All data is stored locally on your device</li>
+                            <li>No data is transmitted to servers we control</li>
+                            <li>Android's built-in security features protect stored data</li>
+                            <li>App data is encrypted at rest by Android's file system encryption</li>
+                        </ul>
+
+                        <h4>6.2 Limitations</h4>
+                        <ul>
+                            <li>No method of transmission or storage is 100% secure</li>
+                            <li>We cannot guarantee absolute security</li>
+                            <li>You use the App at your own risk</li>
+                            <li>You are responsible for maintaining device security</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>7. Your Rights and Choices</h3>
+                        
+                        <h4>7.1 Access and Portability</h4>
+                        <ul>
+                            <li>You may access your data through the App's interface</li>
+                            <li>App preferences and settings are viewable in-app</li>
+                            <li>You may export route and zone data by taking screenshots or notes</li>
+                        </ul>
+
+                        <h4>7.2 Deletion Rights</h4>
+                        <p>You may delete your data by:</p>
+                        <ul>
+                            <li>Clearing app data through Android Settings > Apps > MockingBird > Storage > Clear Data</li>
+                            <li>Uninstalling the App (which removes all locally stored data)</li>
+                            <li>Manually deleting offline map regions through the App</li>
+                        </ul>
+
+                        <h4>7.3 Correction Rights</h4>
+                        <ul>
+                            <li>You may modify app preferences and settings at any time</li>
+                            <li>You may delete and recreate Auto-Mock Zones</li>
+                            <li>You may clear and replan routes</li>
+                        </ul>
+
+                        <h4>7.4 Opt-Out Rights</h4>
+                        <ul>
+                            <li>You may revoke location permissions through Android Settings</li>
+                            <li>You may disable Auto-Mock Zones feature through App settings</li>
+                            <li>Revoking permissions may limit App functionality</li>
+                        </ul>
+
+                        <h4>7.5 California Privacy Rights (CCPA)</h4>
+                        <p>If you are a California resident, you have:</p>
+                        <ul>
+                            <li>Right to know what personal information is collected</li>
+                            <li>Right to delete personal information</li>
+                            <li>Right to opt-out of sale of personal information (we do not sell data)</li>
+                            <li>Right to non-discrimination for exercising privacy rights</li>
+                        </ul>
+
+                        <h4>7.6 European Privacy Rights (GDPR)</h4>
+                        <p>If you are in the European Economic Area, you have:</p>
+                        <ul>
+                            <li>Right of access to your personal data</li>
+                            <li>Right to rectification of inaccurate data</li>
+                            <li>Right to erasure ("right to be forgotten")</li>
+                            <li>Right to restrict processing</li>
+                            <li>Right to data portability</li>
+                            <li>Right to object to processing</li>
+                            <li>Right to withdraw consent</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>8. Background Location Access</h3>
+                        
+                        <h4>8.1 Auto-Mock Zones Feature</h4>
+                        <p>The Auto-Mock Zones feature requires background location access to:</p>
+                        <ul>
+                            <li>Continuously monitor your device's location when the App is in the background</li>
+                            <li>Detect when you enter predefined geofence zones</li>
+                            <li>Automatically trigger location mocking upon zone entry</li>
+                            <li>Function even when the App is not actively open or the screen is off</li>
+                        </ul>
+
+                        <h4>8.2 Background Location Usage</h4>
+                        <ul>
+                            <li>Background location monitoring occurs only when Auto-Mock Zones is enabled</li>
+                            <li>Location updates occur approximately every 1 second with 1-meter accuracy</li>
+                            <li>Background location access is clearly disclosed when you enable the feature</li>
+                            <li>You may disable background location monitoring by disabling Auto-Mock Zones</li>
+                        </ul>
+
+                        <h4>8.3 Battery Impact</h4>
+                        <ul>
+                            <li>Background location monitoring may impact battery life</li>
+                            <li>The App uses foreground services with notifications to maintain background operation</li>
+                            <li>You may disable the feature to reduce battery usage</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>9. Permissions Explanation</h3>
+                        
+                        <h4>9.1 Location Permissions</h4>
+                        <ul>
+                            <li><strong>ACCESS_FINE_LOCATION / ACCESS_COARSE_LOCATION</strong>: Required to access your device's current location for map centering, route planning, and location tracking features</li>
+                            <li><strong>ACCESS_BACKGROUND_LOCATION</strong>: Required for Auto-Mock Zones feature to monitor your location in the background and detect zone entries</li>
+                            <li><strong>ACCESS_MOCK_LOCATION</strong>: Required for location mocking functionality (requires Android Developer Options to be enabled)</li>
+                        </ul>
+
+                        <h4>9.2 Other Permissions</h4>
+                        <ul>
+                            <li><strong>INTERNET</strong>: Required to download map tiles and use OSRM routing services</li>
+                            <li><strong>ACCESS_NETWORK_STATE</strong>: To check network connectivity status</li>
+                            <li><strong>POST_NOTIFICATIONS</strong>: To display notifications for foreground services (Android 13+)</li>
+                            <li><strong>SYSTEM_ALERT_WINDOW</strong>: For joystick overlay feature functionality</li>
+                            <li><strong>WRITE_EXTERNAL_STORAGE / READ_EXTERNAL_STORAGE</strong>: For storing offline map tiles (Android 10 and below)</li>
+                            <li><strong>REQUEST_IGNORE_BATTERY_OPTIMIZATIONS</strong>: To ensure location services continue running in the background</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>10. Children's Privacy</h3>
+                        <p>The App is not intended for users under 13. We do not knowingly collect information from children under 13. If we learn we have collected information from a child under 13, we will delete it. If you believe we have collected information from a child under 13, contact us immediately.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>11. International Data Transfers</h3>
+                        <ul>
+                            <li>Data processing occurs on your device (local processing)</li>
+                            <li>Third-party services (OSRM, OpenStreetMap) may process data on servers located outside your country</li>
+                            <li>By using the App, you consent to such transfers</li>
+                            <li>We rely on these services' compliance with applicable data protection laws</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>12. Data Retention</h3>
+                        <ul>
+                            <li><strong>Location data</strong>: Processed in real-time, not permanently stored</li>
+                            <li><strong>Map tiles</strong>: Retained until manually deleted or cache expiration (typically 30 days)</li>
+                            <li><strong>Route data</strong>: Retained until manually cleared by user</li>
+                            <li><strong>App preferences</strong>: Retained until app is uninstalled or data is cleared</li>
+                            <li>All data is deleted when you uninstall the App</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>13. Changes to This Privacy Policy</h3>
+                        <p>We may update this Privacy Policy. We will:</p>
+                        <ul>
+                            <li>Update the "Last Updated" date</li>
+                            <li>Notify you of material changes through the App or other reasonable means</li>
+                            <li>Your continued use after changes constitutes acceptance</li>
+                            <li>If you do not agree, stop using the App and uninstall it</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>14. Developer Options Requirement</h3>
+                        <p>This App requires Android Developer Options to be enabled and mock location permission to be granted. This is a system-level requirement for location mocking functionality and is not a privacy concern but a technical requirement.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>15. Disclaimers and Limitations</h3>
+                        
+                        <h4>15.1 No Warranty</h4>
+                        <ul>
+                            <li>The App is provided "as is" without warranties</li>
+                            <li>We do not guarantee uninterrupted or error-free operation</li>
+                            <li>Location mocking may be detected by other applications</li>
+                        </ul>
+
+                        <h4>15.2 Limitation of Liability</h4>
+                        <p>To the maximum extent permitted by law:</p>
+                        <ul>
+                            <li>We are not liable for damages arising from use of the App</li>
+                            <li>We are not liable for misuse of location mocking features</li>
+                            <li>You are responsible for compliance with applicable laws when using location mocking</li>
+                        </ul>
+
+                        <h4>15.3 Intended Use</h4>
+                        <ul>
+                            <li>The App is intended for development, testing, and educational purposes</li>
+                            <li>Use location mocking responsibly and in accordance with applicable laws</li>
+                            <li>We are not responsible for misuse of location mocking features</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>16. Governing Law and Jurisdiction</h3>
+                        <p>This Privacy Policy is governed by the laws of the jurisdiction in which the App provider operates, without regard to conflict of law principles. Any disputes will be resolved in the appropriate courts of that jurisdiction.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>17. Severability</h3>
+                        <p>If any provision is found unenforceable, the remaining provisions will remain in effect.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>18. Entire Agreement</h3>
+                        <p>This Privacy Policy, together with any applicable terms of service, constitutes the entire agreement regarding privacy and data handling.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>19. Contact Information</h3>
+                        <p>For questions, concerns, or to exercise your rights:</p>
+                        <ul>
+                            <li><strong>Email:</strong> <span id="contactEmail">[Your Contact Email]</span></li>
+                            <li><strong>App Package Name:</strong> com.a_insiders.mockbird</li>
+                            <li><strong>Mailing Address:</strong> <span id="mailingAddress">[Your Mailing Address]</span></li>
+                        </ul>
+                        <p>We will respond within 30 days of receiving your request.</p>
+                    </div>
+
+                    <div class="policy-section">
+                        <h3>20. Acknowledgment</h3>
+                        <p>By using the App, you acknowledge that:</p>
+                        <ul>
+                            <li>You have read and understood this Privacy Policy</li>
+                            <li>You agree to be bound by its terms</li>
+                            <li>You consent to the collection, use, and disclosure of information as described</li>
+                            <li>You are responsible for reviewing this Privacy Policy periodically for changes</li>
+                        </ul>
+                    </div>
+
+                    <div class="policy-note">
+                        <p><strong>End of Privacy Policy</strong></p>
+                        <p><strong>Note:</strong> This Privacy Policy is a legally binding document. Please read it carefully. If you do not agree with any part of this Privacy Policy, do not use the App. Your use of the App constitutes acceptance of this Privacy Policy.</p>
+                        <p>For questions or concerns about this Privacy Policy, please contact us using the information provided in Section 19.</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="footer">
+        <div class="container">
+            <div class="footer-content">
+                <div class="footer-brand">
+                    <div class="logo">
+                        <svg class="logo-icon" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                            <path d="M12 2L2 7L12 12L22 7L12 2Z" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M2 17L12 22L22 17" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                            <path d="M2 12L12 17L22 12" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+                        </svg>
+                        <span class="logo-text">MockingBird</span>
+                    </div>
+                    <p class="footer-tagline">Location Mocking for Android</p>
+                </div>
+                <div class="footer-links">
+                    <div class="footer-column">
+                        <h4>Navigation</h4>
+                        <ul>
+                            <li><a href="#home">Home</a></li>
+                            <li><a href="#about">About</a></li>
+                            <li><a href="#privacy">Privacy Policy</a></li>
+                        </ul>
+                    </div>
+                    <div class="footer-column">
+                        <h4>Legal</h4>
+                        <ul>
+                            <li><a href="#privacy">Privacy Policy</a></li>
+                            <li><a href="#privacy">Terms of Service</a></li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+            <div class="footer-bottom">
+                <p>&copy; <span id="footerYear"></span> MockingBird. All rights reserved.</p>
+            </div>
+        </div>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
