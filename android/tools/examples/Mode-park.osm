@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Deliberately synthetic route-choice fixture. Four alternatives share the same gates. -->
+<osm version="0.6" generator="Mockingbird tests">
+  <node id="1" lat="51" lon="0"/>
+  <node id="2" lat="51.0002" lon="0.002"/>
+  <node id="3" lat="50.9995" lon="0.002"/>
+  <node id="4" lat="51.0010" lon="0"/>
+  <node id="5" lat="51.0010" lon="0.004"><tag k="highway" v="stop"/></node>
+  <node id="6" lat="51" lon="0.004"/>
+  <node id="7" lat="51" lon="0.002"><tag k="barrier" v="bollard"/></node>
+  <way id="10"><nd ref="1"/><nd ref="2"/><nd ref="6"/>
+    <tag k="highway" v="footway"/><tag k="name" v="Footbridge"/><tag k="bicycle" v="no"/>
+  </way>
+  <way id="11"><nd ref="1"/><nd ref="3"/><nd ref="6"/>
+    <tag k="highway" v="cycleway"/><tag k="name" v="Cycle trail"/><tag k="foot" v="no"/>
+  </way>
+  <way id="12"><nd ref="1"/><nd ref="4"/><nd ref="5"/><nd ref="6"/>
+    <tag k="highway" v="residential"/><tag k="name" v="Park Road"/><tag k="maxspeed" v="30"/>
+  </way>
+  <way id="13"><nd ref="1"/><nd ref="7"/><nd ref="6"/>
+    <tag k="highway" v="service"/><tag k="name" v="Blocked lane"/>
+  </way>
+  <way id="14"><nd ref="1"/><nd ref="6"/>
+    <tag k="highway" v="residential"/><tag k="access" v="private"/>
+  </way>
+</osm>

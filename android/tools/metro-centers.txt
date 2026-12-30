@@ -1,0 +1,116 @@
+SanFrancisco|San Francisco|US|37.7749|-122.4194
+NewYork|New York|US|40.743|-73.979
+Tokyo|Tokyo|JP|35.684|139.741
+Sydney|Sydney|AU|-33.869|151.208
+Auckland|Auckland|NZ|-36.853|174.764
+London|London|GB|51.5074|-0.1278
+Toronto|Toronto|CA|43.663|-79.392
+Copenhagen|Copenhagen|DK|55.676|12.5683
+Paris|Paris|FR|48.8566|2.3522
+Amsterdam|Amsterdam|NL|52.37|4.895
+Oslo|Oslo|NO|59.9139|10.7522
+Bruessel|Brussels|BE|50.85|4.352
+Berlin|Berlin|DE|52.52|13.405
+Turin|Turin|IT|45.07|7.6869
+Madrid|Madrid|ES|40.4168|-3.7038
+Stockholm|Stockholm|SE|59.3293|18.0686
+WashingtonDC|Washington|US|38.9|-77.036
+Ottawa|Ottawa|CA|45.423|-75.697
+Canberra|Canberra|AU|-35.28|149.13
+Vancouver|Vancouver|CA|49.275|-123.12
+Melbourne|Melbourne|AU|-37.8136|144.9631
+Chicago|Chicago|US|41.881|-87.638
+LosAngeles|Los Angeles|US|34.05|-118.248
+Seattle|Seattle|US|47.609|-122.333
+CambridgeMa|Boston|US|42.361|-71.073
+Miami|Miami|US|25.764|-80.194
+Philadelphia|Philadelphia|US|39.953|-75.165
+Portland|Portland|US|45.517|-122.676
+Denver|Denver|US|39.739|-104.99
+SanJose|San Jose|US|37.338|-121.886
+Austin|Austin|US|30.267|-97.743
+Dallas|Dallas|US|32.776|-96.797
+Orlando|Orlando|US|28.54|-81.379
+Montreal|Montreal|CA|45.507|-73.57
+Calgary|Calgary|CA|51.049|-114.07
+Halifax|Halifax|CA|44.649|-63.575
+Birmingham|Birmingham|GB|52.483|-1.897
+Manchester|Manchester|GB|53.48|-2.24
+Edinburgh|Edinburgh|GB|55.953|-3.189
+Glasgow|Glasgow|GB|55.86|-4.252
+Liverpool|Liverpool|GB|53.41|-2.99
+Brisbane|Brisbane|AU|-27.47|153.025
+Adelaide|Adelaide|AU|-34.929|138.6
+Perth|Perth|AU|-31.95|115.86
+Barcelona|Barcelona|ES|41.388|2.17
+Lyon|Lyon|FR|45.76|4.835
+Marseille|Marseille|FR|43.296|5.37
+Bordeaux|Bordeaux|FR|44.84|-0.576
+Muenchen|Munich|DE|48.137|11.576
+Hamburg|Hamburg|DE|53.55|9.994
+Frankfurt|Frankfurt|DE|50.11|8.682
+Koeln|Cologne|DE|50.937|6.96
+Rotterdam|Rotterdam|NL|51.923|4.476
+Utrecht|Utrecht|NL|52.09|5.122
+Antwerpen|Antwerp|BE|51.217|4.403
+Aarhus|Aarhus|DK|56.16|10.204
+Trondheim|Trondheim|NO|63.43|10.395
+Goeteborg|Gothenburg|SE|57.71|11.975
+Malmoe|Malmö|SE|55.606|13.002
+Seoul|Seoul|KR|37.566|126.978
+Singapore|Singapore|SG|1.3|103.85
+Dublin|Dublin|IE|53.349|-6.26
+Lisbon|Lisbon|PT|38.72|-9.14
+Helsinki|Helsinki|FI|60.17|24.94
+Zuerich|Zürich|CH|47.377|8.54
+Wien|Vienna|AT|48.208|16.374
+Prag|Prague|CZ|50.087|14.42
+Warsaw|Warsaw|PL|52.231|21.012
+Jerusalem|Jerusalem|IL|31.78|35.22
+MexicoCity|Mexico City|MX|19.43|-99.14
+BuenosAires|Buenos Aires|AR|-34.605|-58.39
+RiodeJaneiro|Rio de Janeiro|BR|-22.91|-43.18
+CapeTown|Cape Town|ZA|-33.925|18.424
+Johannesburg|Johannesburg|ZA|-26.204|28.048
+Cairo|Cairo|EG|30.044|31.236
+NewDelhi|New Delhi|IN|28.614|77.209
+Bombay|Mumbai|IN|19.07|72.87
+Bangkok|Bangkok|TH|13.752|100.53
+Istanbul|Istanbul|TR|41.01|28.975
+Beijing|Beijing|CN|39.905|116.407
+Taipei|Taipei|TW|25.038|121.546
+Rome|Rome|IT|41.9|12.49
+Milan|Milan|IT|45.466|9.19
+Wellington|Wellington|NZ|-41.286|174.777
+Christchurch|Christchurch|NZ|-43.53|172.636
+Naples|Naples|IT|40.85|14.268
+Florence|Florence|IT|43.77|11.255
+Venice|Venice|IT|45.437|12.335
+Bologna|Bologna|IT|44.494|11.343
+Sacramento|Sacramento|US|38.58|-121.494
+NewOrleans|New Orleans|US|29.952|-90.07
+Albuquerque|Albuquerque|US|35.084|-106.65
+Tucson|Tucson|US|32.222|-110.971
+Berkeley|Berkeley|US|37.871|-122.269
+Boulder|Boulder|US|40.015|-105.27
+Bristol|Bristol|GB|51.455|-2.593
+Leeds|Leeds|GB|53.798|-1.547
+Sheffield|Sheffield|GB|53.381|-1.47
+Victoria|Victoria|CA|48.426|-123.366
+Waterloo|Waterloo|CA|43.465|-80.523
+Toulouse|Toulouse|FR|43.604|1.444
+Strassburg|Strasbourg|FR|48.583|7.747
+DenHaag|The Hague|NL|52.08|4.311
+Eindhoven|Eindhoven|NL|51.441|5.477
+Palma|Palma|ES|39.57|2.65
+Gent|Ghent|BE|51.055|3.72
+Leipzig|Leipzig|DE|51.34|12.374
+Stuttgart|Stuttgart|DE|48.777|9.179
+Duesseldorf|Düsseldorf|DE|51.226|6.775
+Genf|Geneva|CH|46.204|6.143
+Porto|Porto|PT|41.148|-8.611
+Budapest|Budapest|HU|47.497|19.05
+Luxemburg|Luxembourg|LU|49.611|6.13
+Cracow|Kraków|PL|50.063|19.939
+Riga|Riga|LV|56.949|24.106
+Tallinn|Tallinn|EE|59.437|24.755

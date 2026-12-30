@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="privacy_policy">Privacy policy</string>
+    <string name="privacy_policy_link">Open web version</string>
+    <string name="privacy_policy_date">Effective December 29, 2026</string>
+    <string name="privacy_policy_no_browser">No browser is available. You can read the policy here.</string>
+    <string name="privacy_policy_url" translatable="false">https://ainsiders.github.io/MockingBirdFinal/privacy.html</string>
+    <string-array name="privacy_policy_headings">
+        <item>Location on this device</item>
+        <item>Simulated location</item>
+        <item>Saved data and files</item>
+        <item>Optional device features</item>
+        <item>Data collection and removal</item>
+        <item>Contact</item>
+    </string-array>
+    <string-array name="privacy_policy_sections">
+        <item>Mockingbird is an Android location simulation tool from A.Insiders. When you grant location access, the app reads device location to center the map, display your current position and detect entry into a zone you have armed. Zone entry requires precise location. The app does not keep a history of device location readings.</item>
+        <item>If you select Mockingbird as the mock location app in Android Developer options, you can send simulated coordinates to Android’s location provider. Other apps with location access may receive those readings. You can stop the simulation in Mockingbird or from its ongoing notification.</item>
+        <item>Pins, routes, zones and preferences stay in app storage. Maps and routing run offline. If you import map or route files, Mockingbird uses only the files you select. The app excludes its location presets from Android cloud backup. Android device-to-device transfer may move your saved library if you choose to migrate it.</item>
+        <item>Mockingbird can show notifications and, with your permission, a movable joystick over other apps. Device tests let you copy sample contact details to the clipboard or open them in your contacts editor. You choose whether to save the contact. Mockingbird does not read your contacts.</item>
+        <item>Mockingbird does not send your location, routes, files or settings to A.Insiders. There are no accounts, ads or analytics in the app. You can remove individual saved items in the app or clear its storage from Android settings. Uninstalling also removes its local app data.</item>
+        <item>For questions about this policy or your information, email support@ainsidersnetwork.com.</item>
+    </string-array>
+</resources>

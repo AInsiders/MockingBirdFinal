@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<full-backup-content>
+    <!-- Device positions and ownership of a local provider do not belong in a cloud backup. -->
+    <exclude domain="file" path="datastore/" />
+    <exclude domain="file" path="osmdroid/" />
+    <exclude domain="sharedpref" path="gps_session.xml" />
+</full-backup-content>

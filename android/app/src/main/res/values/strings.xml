@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Mockingbird</string>
+    <string name="notification_channel_simulation">Location simulation</string>
+    <string name="notification_channel_overlay">Joystick overlay</string>
+    <string name="notification_overlay">Joystick overlay active</string>
+    <string name="mock_provider_hint">Set Mockingbird as the mock location app in Developer options</string>
+</resources>

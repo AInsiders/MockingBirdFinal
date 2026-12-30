@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="datastore/" />
+        <exclude domain="file" path="osmdroid/" />
+        <exclude domain="sharedpref" path="gps_session.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <!-- Migrate the user's library, never a different phone's provider ownership. -->
+        <exclude domain="file" path="osmdroid/" />
+        <exclude domain="sharedpref" path="gps_session.xml" />
+    </device-transfer>
+</data-extraction-rules>

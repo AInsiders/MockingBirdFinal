@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Mockingbird QA" xmlns="http://www.topografix.com/GPX/1/1"><trk><trkseg>
+<trkpt lat="37.7749" lon="-122.4194"><time>2026-12-01T00:00:00Z</time></trkpt>
+<trkpt lat="37.7749" lon="-122.4189"><time>2026-12-01T00:00:06Z</time></trkpt>
+<trkpt lat="37.7749" lon="-122.4189"><time>2026-12-01T00:00:11Z</time></trkpt>
+<trkpt lat="37.7752" lon="-122.4189"><time>2026-12-01T00:00:23Z</time></trkpt>
+<trkpt lat="37.7752" lon="-122.4184"><time>2026-12-01T00:00:28Z</time></trkpt>
+</trkseg></trk></gpx>
