@@ -1,6 +1,9 @@
 package com.mockingbird.location.data
 
 import android.content.Context
+import androidx.core.content.edit
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -19,6 +22,23 @@ private val Context.dataStore by preferencesDataStore("mockingbird_prefs")
 class PreferencesRepository(private val context: Context) {
 
     private val gson = Gson()
+
+    // Device-only consent and opaque IDs. Excluded from cloud backup and device
+    // transfer with the provider ownership flag. Never persist device coordinates.
+    private val session = context.getSharedPreferences("gps_session", Context.MODE_PRIVATE)
+    private val checks = MutableStateFlow(session.getBoolean("zone_gps_checks", false))
+    val zoneGpsChecks = checks.asStateFlow()
+    val hasChosenGpsChecks get() = session.contains("zone_gps_checks")
+    fun allowZoneGpsChecks(allowed: Boolean) {
+        session.edit { putBoolean("zone_gps_checks", allowed) }
+        checks.value = allowed
+    }
+
+    var skippedVisits: Set<String>
+        get() = session.getStringSet("skipped_visits", emptySet()).orEmpty().toSet()
+        set(ids) {
+            if (ids != skippedVisits) session.edit { putStringSet("skipped_visits", ids.toSet()) }
+        }
 
     private val keyPresets = stringPreferencesKey("location_presets")
     private val keyRoutes = stringPreferencesKey("route_presets")

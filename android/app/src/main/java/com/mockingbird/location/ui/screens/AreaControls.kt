@@ -35,6 +35,9 @@ import com.mockingbird.location.data.FixState
 import com.mockingbird.location.data.GeoPoint
 import com.mockingbird.location.data.RandomSettings
 import com.mockingbird.location.location.RandomMotion
+import com.mockingbird.location.data.WORLD_RADIUS_METERS
+import kotlin.math.ln
+import kotlin.math.exp
 import com.mockingbird.location.ui.AppViewModel
 import com.mockingbird.location.ui.components.CoordFields
 import com.mockingbird.location.ui.components.coordinateText
@@ -50,35 +53,35 @@ internal const val AREA_FILL = 0x42CAACFF
 
 internal fun RandomSettings.shortDescription(): String {
     val movement = if (walking) "Walk · ${"%.1f".format(walkSpeedKmh)} km/h"
-        else "Scatter · every ${"%.1f".format(intervalMs / 1000f)} s"
-    return "${radiusMeters.roundToInt()} m · $movement"
+        else "Scatter · every ${intervalText(intervalSeconds)}"
+    return "${radiusLabel(radiusMeters)} · $movement"
 }
 
 @Stable
 internal class MotionOptions {
-    var radius by mutableFloatStateOf(50f)
-    var walking by mutableStateOf(true)
+    var radius by mutableDoubleStateOf(50.0)
+    var walking by mutableStateOf(false)
     var speed by mutableFloatStateOf(5f)
-    var interval by mutableFloatStateOf(1f)
+    var interval by mutableIntStateOf(1)
 
     fun load(area: RandomSettings) {
-        radius = area.radiusMeters.toFloat().coerceIn(5f, 2000f)
+        radius = area.radiusMeters.coerceIn(RandomMotion.MIN_RADIUS, WORLD_RADIUS_METERS)
         walking = area.walking
         speed = if (walking) area.walkSpeedKmh.coerceIn(1f, 12f) else 5f
-        interval = (area.intervalMs / 1000f).coerceIn(0.2f, 10f)
+        interval = area.intervalSeconds
     }
 
-    fun settings(center: GeoPoint) = RandomSettings(center, radius.toDouble(),
-        (interval * 1000).roundToInt().toLong(), walkSpeedKmh = if (walking) speed else 0f)
+    fun settings(center: GeoPoint) = RandomSettings(center, radius,
+        interval * 1_000L, walkSpeedKmh = if (walking) speed else 0f)
 
     companion object {
         val saver = listSaver<MotionOptions, Any>(
             save = { listOf(it.radius, it.walking, it.speed, it.interval) },
             restore = { data -> MotionOptions().apply {
-                radius = data[0] as Float
+                radius = data[0] as Double
                 walking = data[1] as Boolean
                 speed = data[2] as Float
-                interval = data[3] as Float
+                interval = data[3] as Int
             } }
         )
     }
@@ -177,18 +180,94 @@ internal fun AreaSlider(
     }
 }
 
+internal fun distanceLabel(meters: Double): String = when {
+    meters < 1_000 -> "${meters.roundToInt()} m"
+    meters < 10_000 -> "%.2f km".format(meters / 1_000)
+    meters < 100_000 -> "%.1f km".format(meters / 1_000)
+    else -> "%,.0f km".format(meters / 1_000)
+}
+
+internal fun radiusLabel(meters: Double) =
+    if (meters >= WORLD_RADIUS_METERS) "Whole world" else distanceLabel(meters)
+
+/** Each scale decade gets the same travel. The exact editor preserves whole metres. */
+@Composable
+internal fun RadiusControl(label: String, meters: Double, minimum: Double, change: (Double) -> Unit) {
+    var editing by rememberSaveable(label) { mutableStateOf(false) }
+    val color = MaterialTheme.colorScheme
+    val display = distanceLabel(meters)
+    val span = ln(WORLD_RADIUS_METERS / minimum)
+    val global = meters >= WORLD_RADIUS_METERS
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+            TextButton(onClick = { editing = true }, modifier = Modifier.semantics {
+                contentDescription = "Edit $label"
+                stateDescription = display
+            }, contentPadding = PaddingValues(horizontal = 4.dp)) {
+                Text(display, Modifier.border(1.dp, color.outlineVariant, RoundedCornerShape(12.dp))
+                    .padding(horizontal = 10.dp, vertical = 5.dp), style = MaterialTheme.typography.labelLarge)
+            }
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Slider((ln(meters.coerceIn(minimum, WORLD_RADIUS_METERS) / minimum) / span).toFloat(),
+                { ratio ->
+                    change((minimum * exp(ratio * span)).roundToInt().toDouble().coerceIn(minimum, WORLD_RADIUS_METERS))
+                }, modifier = Modifier.weight(1f).semantics {
+                    contentDescription = label
+                    stateDescription = display
+                })
+            var local by rememberSaveable { mutableDoubleStateOf(if (global) 150.0 else meters) }
+            FilterChip(global, onClick = {
+                if (global) change(local) else {
+                    local = meters
+                    change(WORLD_RADIUS_METERS)
+                }
+            }, label = { Text("Whole world") },
+                colors = FilterChipDefaults.filterChipColors(selectedContainerColor = color.primaryContainer,
+                    selectedLabelColor = color.primary), modifier = Modifier.semantics {
+                contentDescription = "Whole world for $label"
+            })
+        }
+    }
+    if (editing) {
+        val initial = meters.roundToInt().toString()
+        var field by rememberSaveable(stateSaver = TextFieldValue.Saver) {
+            mutableStateOf(TextFieldValue(initial, TextRange(0, initial.length)))
+        }
+        val focus = remember { FocusRequester() }
+        val value = field.text.trim().toIntOrNull()?.toDouble()?.takeIf { it in minimum..WORLD_RADIUS_METERS }
+        fun apply() {
+            value?.let { change(it); editing = false }
+        }
+        AlertDialog(onDismissRequest = { editing = false }, title = { Text(label) },
+            text = {
+                OutlinedTextField(field, { field = it }, modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    singleLine = true, isError = value == null, suffix = { Text("m") },
+                    supportingText = { Text("Enter ${minimum.toInt()} to ${WORLD_RADIUS_METERS.toInt()} m") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { apply() }))
+                LaunchedEffect(focus) { focus.requestFocus() }
+            },
+            confirmButton = { TextButton(enabled = value != null, onClick = ::apply) { Text("Apply") } },
+            dismissButton = { TextButton(onClick = { editing = false }) { Text("Cancel") } })
+    }
+}
+
 @Composable
 internal fun MotionControls(options: MotionOptions, radiusLabel: String, compact: Boolean = false, showPlan: () -> Unit) {
     ChoiceBar(listOf("Walk", "Scatter"), if (options.walking) 0 else 1) { options.walking = it == 0 }
     if (!compact) Text(if (options.walking) "Move between points at a steady pace, slowing before each turn."
         else "Jump to a new point anywhere inside the circle.",
         style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-    AreaSlider(radiusLabel, options.radius, RandomMotion.MIN_RADIUS.toFloat()..RandomMotion.MAX_RADIUS.toFloat(), "m") {
+    RadiusControl(radiusLabel, options.radius, RandomMotion.MIN_RADIUS) {
         options.radius = it
         showPlan()
     }
     if (options.walking) AreaSlider("Walking speed", options.speed, 1f..12f, "km/h") { options.speed = it }
-    else AreaSlider("Update interval", options.interval, 0.2f..10f, "s") { options.interval = it }
+    else IntervalPicker(options.interval) { options.interval = it }
 }
 
 @Composable
@@ -256,7 +335,7 @@ internal fun CoverageDialog(vm: AppViewModel, dismiss: () -> Unit, choose: ((Geo
         regions.filter { area ->
             if (codeMatch) return@filter area.code == country
             search.isBlank() || area.city.contains(search, true) || area.country.contains(search, true) ||
-                area.code.equals(search, true) || area.id.contains(search, true)
+                area.subdivision.contains(search, true) || area.code.equals(search, true) || area.id.contains(search, true)
         }
     }
     AlertDialog(onDismissRequest = dismiss,
@@ -274,7 +353,7 @@ internal fun CoverageDialog(vm: AppViewModel, dismiss: () -> Unit, choose: ((Geo
                 OutlinedTextField(query, { query = it.take(80) }, singleLine = true,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-                    label = { Text("City or country") }, modifier = Modifier.fillMaxWidth())
+                    label = { Text("City, state or country") }, modifier = Modifier.fillMaxWidth())
                 Text("${matches.size} of ${regions.size} areas · approximate widths",
                     style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (matches.isEmpty()) Text("World search still works outside these areas.")
@@ -290,7 +369,7 @@ internal fun CoverageDialog(vm: AppViewModel, dismiss: () -> Unit, choose: ((Geo
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Column(Modifier.weight(1f)) {
                                     Text(area.city, style = MaterialTheme.typography.titleSmall)
-                                    Text(area.country, style = MaterialTheme.typography.bodySmall,
+                                    Text(area.subdivision.ifBlank { area.country }, style = MaterialTheme.typography.bodySmall,
                                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 }
                                 Text("${"%.1f".format(area.halfWidth / 500.0)} km", style = MaterialTheme.typography.labelLarge,

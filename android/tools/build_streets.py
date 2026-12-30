@@ -36,6 +36,11 @@ REGIONAL = {
     "Wellington": "australia-oceania/new-zealand", "Christchurch": "australia-oceania/new-zealand",
     "Taipei": "asia/taiwan",
 }
+TENNESSEE = {
+    "BristolTN", "Chattanooga", "Clarksville", "Cookeville", "Crossville", "FranklinTN",
+    "JacksonTN", "JohnsonCity", "Kingsport", "Knoxville", "Memphis", "Murfreesboro",
+    "Nashville", "PigeonForge",
+}
 # Keep individual regions inside a bounded working set on Android 8 devices.
 MAX_EDGES = 265000
 HALF_KM = 18
@@ -43,6 +48,8 @@ STEP = 250
 
 
 def source(area):
+    if area in TENNESSEE:
+        return "https://download.geofabrik.de/north-america/us/tennessee-261229.osm.pbf"
     if area in REGIONAL:
         return f"https://download.geofabrik.de/{REGIONAL[area]}-latest.osm.pbf"
     return f"https://download.bbbike.org/osm/bbbike/{area}/{area}.osm.pbf"
@@ -218,6 +225,8 @@ def build(folder, out, area):
         digest = hashlib.file_digest(f, "sha256").hexdigest()
     props = [area, title, country, lat, lon, radius * STEP, size, edges,
              stamp, hashlib.sha256(blob).hexdigest(), url, digest]
+    if area in TENNESSEE:
+        props.append("Tennessee")
     (out / (area + ".tsv")).write_text("\t".join(map(str, props)) + "\n", encoding="utf8")
     return title, size, edges, radius * STEP, len(blob)
 
@@ -238,3 +247,4 @@ if __name__ == "__main__":
         t = time.monotonic()
         print("Packing", region, flush=True)
         print(*build(args.folder, args.out, region), round(time.monotonic() - t, 2), flush=True)
+

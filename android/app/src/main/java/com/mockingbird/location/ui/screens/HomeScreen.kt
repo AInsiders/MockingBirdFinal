@@ -71,19 +71,21 @@ private val LocalMap = staticCompositionLocalOf<@Composable (MapScene) -> Unit> 
 fun HomeScreen(vm: AppViewModel) {
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val streets by vm.streets.collectAsStateWithLifecycle()
-    val stopped = snapshot.runState == RunState.STOPPED
+    val overrideMode by vm.zoneOverrideMode.collectAsStateWithLifecycle()
     var selected by rememberSaveable { mutableStateOf("fixed") }
     var tool by rememberSaveable { mutableStateOf("") }
-    val active = when (snapshot.mode) {
-        SimulationMode.IDLE -> selected
-        SimulationMode.WATCH -> "zones"
-        else -> snapshot.mode.name.lowercase()
+    val activeTool = when {
+        snapshot.activatedZone != null -> "zones"
+        snapshot.manualToolActive -> snapshot.mode.name.lowercase()
+        else -> null
     }
     val context = androidx.compose.ui.platform.LocalContext.current
     var following by remember { mutableStateOf(true) }
+    var inspectSample by remember { mutableStateOf(false) }
     var locate by remember { mutableStateOf<GeoPoint?>(null) }
     var camera by remember { mutableIntStateOf(0) }
-    fun focusOnPosition() {
+    fun focusOnPosition(inspect: Boolean = false) {
+        inspectSample = inspect
         following = true
         locate = null
         camera++
@@ -94,13 +96,13 @@ fun HomeScreen(vm: AppViewModel) {
         camera += 1
     } }
     // Start on the actual source even if a saved editing pin is on a different continent.
-    LaunchedEffect(snapshot.mode) {
+    LaunchedEffect(activeTool) {
         focusOnPosition()
-        if (!stopped) selected = active
+        activeTool?.let { selected = it }
     }
     androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_START) {
         focusOnPosition()
-        if (!stopped) selected = active
+        activeTool?.let { selected = it }
     }
     val current = selected
     val holder = rememberSaveableStateHolder()
@@ -111,9 +113,16 @@ fun HomeScreen(vm: AppViewModel) {
             val status = LocalSimulation.current
             val position = status.cameraPoint
             // Keep scattered points in view without whipping the map on every new sample.
-            val scatter = status.activeRandom?.walking == false && scene.circles.isNotEmpty()
+            val area = status.activeRandom
+            val scatter = area != null && !area.walking && scene.circles.isNotEmpty()
+            val frameArea = scatter && following && !inspectSample
             val anchor = remember(camera, scatter, position != null) { position }
-            val focusPoint = if (following) { if (scatter) anchor else position } else locate
+            val focusPoint = when {
+                !following -> locate
+                frameArea -> area?.origin
+                scatter -> anchor
+                else -> position
+            }
             val waiting = following && position == null
             val local = focusPoint != null && (com.mockingbird.location.ui.map.LocalStreets.current?.covers(focusPoint) == true ||
                 vm.atlas.near(focusPoint) != null)
@@ -126,7 +135,9 @@ fun HomeScreen(vm: AppViewModel) {
                     TravelMode.BIKE -> 16.9
                     else -> 16.1
                 }
-                status.mode == SimulationMode.RANDOM && scene.circles.isNotEmpty() -> (scene.zoom - 0.5).coerceIn(11.0, 19.0)
+                frameArea -> mapZoom(area.origin, area.radiusMeters * 2.4)
+                status.mode == SimulationMode.RANDOM && scene.circles.isNotEmpty() && !scatter ->
+                    (scene.zoom - 0.5).coerceIn(14.0, 19.0)
                 local -> 17.0
                 status.mode == SimulationMode.WATCH -> 15.0
                 status.mode == SimulationMode.JOYSTICK || status.mode == SimulationMode.RANDOM -> 16.0
@@ -134,11 +145,11 @@ fun HomeScreen(vm: AppViewModel) {
                 else -> 12.0
             }
             OsmMap(Modifier.fillMaxSize(), focusPoint ?: if (waiting) worldCenter else scene.center,
-                zoom, live = locate ?: position, following = following, allowSearch = scene.search,
+                zoom, live = locate ?: position, following = following, frameArea = frameArea, allowSearch = scene.search,
                 indicator = status.report.state, cameraRevision = camera, markers = scene.markers,
                 zoneCircles = scene.circles, routePoints = scene.path, routeCues = scene.estimates,
                 onRecenter = {
-                    focusOnPosition()
+                    focusOnPosition(inspect = true)
                     if (status.mode == SimulationMode.IDLE) vm.visible(true)
                     if (position == null) android.widget.Toast.makeText(context,
                         if (status.mode == SimulationMode.IDLE || status.mode == SimulationMode.WATCH)
@@ -182,7 +193,7 @@ fun HomeScreen(vm: AppViewModel) {
                             if (snapshot.report.state == FixState.EXPOSED) {
                                 showPlan()
                                 locate = point
-                            } else focusOnPosition()
+                            } else focusOnPosition(inspect = true)
                         }
                         IconButton(onClick = { tool = "menu" }) { Icon(Icons.Default.MoreHoriz, "Tools and saved items") }
                     }
@@ -229,6 +240,22 @@ fun HomeScreen(vm: AppViewModel) {
                 }
             }
         }
+        overrideMode?.let { mode ->
+            val toolName = mode.label()
+            val zoneName = snapshot.activatedZone ?: "the current zone"
+            val world = vm.zones.collectAsStateWithLifecycle().value.any {
+                it.id == snapshot.activeZoneId && it.radiusMeters >= WORLD_RADIUS_METERS
+            }
+            val resume = if (world) "A worldwide zone has no exit. Use Resume zones to turn it back on."
+                else "This visit stays skipped until you leave. A new entry can take over again."
+            AlertDialog(
+                onDismissRequest = vm::cancelZoneOverride,
+                title = { Text("Override zone with $toolName?") },
+                text = { Text("Starting $toolName replaces $zoneName. $resume") },
+                confirmButton = { TextButton(onClick = vm::confirmZoneOverride) { Text("Start $toolName") } },
+                dismissButton = { TextButton(onClick = vm::cancelZoneOverride) { Text("Cancel") } }
+            )
+        }
         if (tool == "menu") ModalBottomSheet(onDismissRequest = { tool = "" }) {
             Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
                 .padding(start = 20.dp, end = 20.dp, bottom = 24.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -252,7 +279,7 @@ fun HomeScreen(vm: AppViewModel) {
                             "presets" -> "Saved pins, areas and routes"
                             else -> "World map"
                         }
-                        TextButton(enabled = stopped, onClick = {
+                        TextButton(onClick = {
                             if (id in listOf("maps", "presets", "world", "lab")) tool = id
                             else choose(id)
                         }) { Text("Open $title") }

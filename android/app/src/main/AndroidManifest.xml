@@ -55,3 +55,4 @@
         <!-- osmdroid may write cache under app files; no provider needed for private storage -->
     </application>
 </manifest>
+

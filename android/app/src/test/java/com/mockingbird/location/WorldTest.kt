@@ -24,11 +24,16 @@ class WorldTest {
     }
 
     @Test fun everyAtlasBlockIsSeekableAndComplete() {
-        val file = File(assets, "world.atlas")
+        checkAtlas("world.atlas", setOf(0, 3, 5, 8), minimumTiles = 10000)
+        checkAtlas("regional-roads.atlas", setOf(10), minimumTiles = 100)
+    }
+
+    private fun checkAtlas(name: String, zooms: Set<Int>, minimumTiles: Int) {
+        val file = File(assets, name)
         DataInputStream(file.inputStream().buffered()).use { input ->
             assertEquals(0x4d424131, input.readInt())
             val count = input.readInt()
-            assertTrue(count > 10000)
+            assertTrue(count >= minimumTiles)
             val sizes = IntArray(count)
             var offset = 8 + count * 12
             var last = -1
@@ -42,7 +47,7 @@ class WorldTest {
                 sizes[it] = input.readInt()
                 offset += sizes[it]
             }
-            assertEquals(setOf(0, 3, 5, 8), levels)
+            assertEquals(zooms, levels)
             assertEquals(file.length(), offset.toLong())
             for (size in sizes) {
                 val bytes = ByteArray(size)
@@ -65,6 +70,7 @@ class WorldTest {
 
     @Test fun offlineIndexSupportsCityCountryAndDiacritics() {
         assertEquals("JP", places.search("Tokyo").first().code)
+        assertNull(places.search("Tokyo").first().regionType)
         assertEquals("São Paulo", places.search("sao paulo, BR").first().name)
         assertEquals("Brazil", places.search("sao paulo, BR").first().country)
         assertEquals("France", places.search("paris, FR").first().country)
@@ -74,6 +80,22 @@ class WorldTest {
         assertTrue(places.search("london, GB").first().point.latitude in 51.0..52.0)
         assertTrue(places.search("Toronto").first().point.longitude < 0)
         assertTrue(places.visible(-90.0, 90.0, 11.0).count() > 30000)
+    }
+
+    @Test fun offlineRegionsAndTheirTownsAreSearchableAndLabelled() {
+        val state = places.search("Tennessee").first()
+        assertEquals("Tennessee", state.name)
+        assertEquals("State", state.regionType)
+        assertEquals("TN", state.subdivisionCode)
+        assertTrue(places.visible(34.0, 37.0, 6.0).any { it == state })
+        assertEquals(state, places.search("Tennessee, US").first())
+        val nashville = places.search("Nashville, Tennessee, USA").first()
+        assertEquals(nashville, places.search("Nashville, TN").first())
+        assertEquals("Tennessee", nashville.subdivision)
+        assertNotEquals(nashville, places.search("Nashville, Indiana").first())
+        assertEquals("Gatlinburg", places.search("Gatlinburg, TN").first().name)
+        assertEquals("Gordonsville", places.search("Gordonsville, Tennessee").first().name)
+        assertNotNull(places.search("New South Wales, AU").first().regionType)
     }
 
     @Test fun followsConnectedRoadsOnThreeContinents() = runBlocking {

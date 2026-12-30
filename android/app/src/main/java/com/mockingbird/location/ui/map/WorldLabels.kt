@@ -62,9 +62,10 @@ internal class WorldLabels(private val density: Float) : Overlay() {
                     else lon > bounds.lonEast && lon < bounds.lonWest)) continue
             geo.setCoords(place.point.latitude, lon)
             projection.toPixels(geo, pixel)
-            val isCountry = place.countryLabel
-            val text = if (isCountry) place.name.uppercase() else place.name
-            paint.textSize = density * (if (isCountry) 11f else 12f)
+            val isRegion = place.regionType != null
+            val isBoundaryLabel = place.countryLabel || isRegion
+            val text = if (isBoundaryLabel) place.name.uppercase() else place.name
+            paint.textSize = density * (if (isRegion) 10f else if (place.countryLabel) 11f else 12f)
             val x = pixel.x.toFloat()
             val nearPin = pins.any {
                 kotlin.math.abs(it.latitude - place.point.latitude) < 0.02 &&
@@ -72,7 +73,7 @@ internal class WorldLabels(private val density: Float) : Overlay() {
             }
             val y = pixel.y + when {
                 nearPin -> 18f * density
-                isCountry -> 0f
+                isBoundaryLabel -> 0f
                 else -> -5f * density
             }
             val half = paint.measureText(text) / 2f + 4f * density
@@ -85,9 +86,13 @@ internal class WorldLabels(private val density: Float) : Overlay() {
             paint.color = 0xF2102325.toInt()
             canvas.drawText(text, x, y, paint)
             paint.style = Paint.Style.FILL
-            paint.color = (if (isCountry) 0xFFB6DBC9 else 0xFFF4EBD2).toInt()
+            paint.color = when {
+                isRegion -> 0xFFD0E2EE
+                place.countryLabel -> 0xFFB6DBC9
+                else -> 0xFFF4EBD2
+            }.toInt()
             canvas.drawText(text, x, y, paint)
-            if (!isCountry) canvas.drawCircle(x, pixel.y.toFloat(), 1.75f * density, paint)
+            if (!isBoundaryLabel) canvas.drawCircle(x, pixel.y.toFloat(), 1.75f * density, paint)
             if (boxes.size >= 65) break
         }
     }

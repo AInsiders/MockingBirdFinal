@@ -41,14 +41,14 @@ fun RouteScreen(vm: AppViewModel) {
     val fixed by vm.fixedSettings.collectAsStateWithLifecycle()
     val seed = snapshot.report.point.takeIf { snapshot.report.state == FixState.REAL }
         ?: fixed.point.takeIf { fixed.selected }
-    val plan = snapshot.activeRoute ?: draft ?: stored.takeIf { it.points.size >= 2 } ?: newTrip(seed ?: worldCenter)
+    val plan = snapshot.activeRoute.takeIf { snapshot.runningTool(SimulationMode.ROUTE) } ?: draft ?: stored.takeIf { it.points.size >= 2 } ?: newTrip(seed ?: worldCenter)
     val path = plan.points
     val custom = streets?.let { area -> path.all(area::covers) } == true
     val region = remember(path) { if (path.size <= 16) vm.atlas.contains(path) else null }
     val local = custom || region != null
     val start = path.first()
     val end = path.last()
-    val editable = snapshot.runState == RunState.STOPPED
+    val editable = !snapshot.runningTool(SimulationMode.ROUTE)
     val locked = plan.useOnlineRoadFollow || plan.recorded || plan.offlineRoads
     val needsRoute = !locked && !plan.drawDirect
     val scope = rememberCoroutineScope()
@@ -247,7 +247,7 @@ fun RouteScreen(vm: AppViewModel) {
             }, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (snapshot.activeRoute != null) TextButton(onClick = showPlan) { Text("Show full route") }
+        if (!editable && snapshot.activeRoute != null) TextButton(onClick = showPlan) { Text("Show full route") }
     }, details = {
         if (editable && !locked && !busy) {
             ChoiceBar(listOf("Follow map", "Draw lines"), if (needsRoute) 0 else 1) {
@@ -365,7 +365,7 @@ fun RouteScreen(vm: AppViewModel) {
                 naming = true
             }) { Text("Save preset") }
             Box(Modifier.weight(1f)) {
-                TransportControls(snapshot, { vm.updateRoute(plan, run = true) }, vm::pause, vm::resume, vm::stop, valid)
+                TransportControls(snapshot, SimulationMode.ROUTE, { vm.updateRoute(plan, run = true) }, vm::pause, vm::resume, vm::stop, valid)
             }
         }
     })

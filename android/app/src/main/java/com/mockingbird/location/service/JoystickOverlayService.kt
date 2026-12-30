@@ -41,7 +41,6 @@ class JoystickOverlayService : Service() {
         when (intent?.action) {
             ACTION_STOP -> {
                 removeOverlay()
-                SimulationService.stop(this)
                 stopForeground(STOP_FOREGROUND_REMOVE)
                 stopSelf()
             }
@@ -50,9 +49,11 @@ class JoystickOverlayService : Service() {
                     startAsForeground()
                     check(android.provider.Settings.canDrawOverlays(this))
                     showOverlay()
-                    SimulationService.start(this, SimulationMode.JOYSTICK)
-                } catch (error: RuntimeException) {
-                    (application as MockingbirdApp).container.simulation.stop("Allow the joystick overlay in Settings.")
+                    SimulationService.start(this, SimulationMode.JOYSTICK,
+                        intent?.getStringExtra(SimulationService.EXTRA_OVERRIDE_ZONES))
+                } catch (_: RuntimeException) {
+                    android.widget.Toast.makeText(this, "Allow the joystick overlay in Settings.",
+                        android.widget.Toast.LENGTH_SHORT).show()
                     stopSelf()
                 }
             }
@@ -178,6 +179,7 @@ class JoystickOverlayService : Service() {
         serviceScope.launch {
             (application as MockingbirdApp).container.simulation.snapshot
                 .map { Triple(it.mode, it.report.state, it.runState) }.distinctUntilChanged().collect { (mode, fix, run) ->
+                    root.visibility = if (mode == SimulationMode.JOYSTICK) View.VISIBLE else View.GONE
                     if (mode == SimulationMode.JOYSTICK) {
                         pad.setStatus(fix, run == RunState.PAUSED)
                         root.contentDescription = "Joystick. ${fix.label}. Release to stop moving."
@@ -221,7 +223,8 @@ class JoystickOverlayService : Service() {
 
     override fun onDestroy() {
         serviceScope.cancel()
-        (application as MockingbirdApp).container.simulation.setJoystickInput(0f, 0f)
+        val simulation = (application as MockingbirdApp).container.simulation
+        simulation.joystickClosed()
         removeOverlay()
         super.onDestroy()
     }
@@ -230,8 +233,9 @@ class JoystickOverlayService : Service() {
         const val ACTION_STOP = "com.mockingbird.location.action.OVERLAY_STOP"
         private const val NOTIFICATION_ID = 43
 
-        fun start(context: Context) {
-            context.startForegroundService(Intent(context, JoystickOverlayService::class.java))
+        fun start(context: Context, overrideZoneId: String?) {
+            context.startForegroundService(Intent(context, JoystickOverlayService::class.java)
+                .putExtra(SimulationService.EXTRA_OVERRIDE_ZONES, overrideZoneId))
         }
 
         fun stop(context: Context) {

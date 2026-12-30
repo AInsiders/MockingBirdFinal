@@ -10,7 +10,9 @@ import android.provider.ContactsContract
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.core.location.LocationCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModelProvider
+import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.mockingbird.location.data.*
 import com.mockingbird.location.service.SimulationService
@@ -18,6 +20,7 @@ import com.mockingbird.location.ui.AppViewModel
 import com.mockingbird.location.ui.screens.TestContact
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Assume.assumeTrue
 import org.junit.Rule
@@ -39,7 +42,7 @@ class OfflineWorkflowTest {
         ui.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
     }
 
-    @Test fun overlappingZonesPreviewThenReorderAndPersistWithoutStarting() {
+    @Test fun overlappingZonesPreviewThenReorderWithoutStartingAnAction() {
         val model = model()
         val prefs = app.container.preferences
         val key = "qa-" + SystemClock.elapsedRealtime()
@@ -55,7 +58,8 @@ class OfflineWorkflowTest {
             ui.onAllNodesWithText("Move first")[0].performScrollTo().performClick()
             ui.waitUntil(10000) { model.zones.value.firstOrNull()?.id == b.id }
             assertEquals(listOf(b, a), runBlocking { prefs.triggerZones.first().take(2) })
-            assertEquals(RunState.STOPPED, model.snapshot.value.runState)
+            assertNull(model.snapshot.value.activatedZone)
+            assertNull(model.snapshot.value.current)
         } finally {
             runBlocking { prefs.editZones { zones -> zones.filterNot { it.id == a.id || it.id == b.id } } }
         }
@@ -88,7 +92,7 @@ class OfflineWorkflowTest {
         }
     }
 
-    @Test fun savedAreaLoadsIntoWanderWithoutArmingOrChangingEntry() {
+    @Test fun savedAreaLoadsIntoWanderWithoutChangingEntry() {
         val name = "Sample area " + SystemClock.elapsedRealtime()
         val preferences = app.container.preferences
         try {
@@ -118,8 +122,7 @@ class OfflineWorkflowTest {
             ui.onNodeWithText(name).performScrollTo().performClick()
             ui.onNodeWithText("Walk").assertIsSelected()
             ui.onNodeWithText("234 m").performScrollTo().assertIsDisplayed()
-            ui.onNodeWithContentDescription("Arm enabled zones after saving").assertIsOff().performClick()
-            ui.onNodeWithText("Save & arm").assertIsDisplayed()
+            ui.onNodeWithText("Save zone").assertIsDisplayed()
             click("Back")
             ui.onNodeWithText("150 m").performScrollTo().assertIsDisplayed()
             click("Cancel")
@@ -129,10 +132,162 @@ class OfflineWorkflowTest {
         }
     }
 
+    @Test fun outsideZonesKeepWatchingDuringFixedAndRoute() {
+        val model = model()
+        val prefs = app.container.preferences
+        assumeTrue(app.container.mockEngine.isMockAppSelected() && app.container.deviceGps.isAvailable())
+        val savedFixed = runBlocking { prefs.fixedSettings.first() }
+        val savedRoute = runBlocking { prefs.routeSettings.first() }
+        val origin = GeoPoint(37.7749, -122.4194)
+        val zone = TriggerZone("qa-automatic", "Automatic QA", GeoPoint(-33.86, 151.20), 150.0, origin)
+        try {
+            runBlocking {
+                prefs.saveFixedSettings(FixedSettings(origin, 250))
+                prefs.editZones { it + zone }
+            }
+            ui.waitUntil(10000) { model.snapshot.value.mode == SimulationMode.WATCH }
+            click("Fixed")
+            click("Start")
+            ui.waitUntil(10000) {
+                model.snapshot.value.mode == SimulationMode.FIXED &&
+                    model.snapshot.value.report.state == FixState.SIMULATED
+            }
+            click("Stop")
+            ui.waitUntil(10000) { model.snapshot.value.mode == SimulationMode.WATCH && !app.container.mockEngine.cleanupPending }
+
+            val route = RouteSettings(listOf(origin, origin.destination(18.0, 90f)), speedKmh = 36f, drawDirect = true)
+            ui.runOnIdle { model.routeDraft.value = route }
+            click("Route")
+            click("Start")
+            ui.waitUntil(10000) { model.snapshot.value.mode == SimulationMode.ROUTE }
+            ui.waitUntil(15000) { model.snapshot.value.mode == SimulationMode.WATCH && !app.container.mockEngine.cleanupPending }
+            assertNull(model.snapshot.value.activatedZone)
+
+            runBlocking { prefs.editZones { list -> list.map { if (it.id == zone.id) it.copy(enabled = false) else it } } }
+            ui.waitUntil(10000) { model.snapshot.value.runState == RunState.STOPPED }
+            click("Fixed")
+            click("Start")
+            ui.waitUntil(10000) { model.snapshot.value.manualToolActive }
+            runBlocking { prefs.editZones { list -> list.map { if (it.id == zone.id) zone else it } } }
+            ui.waitUntil(10000) { model.snapshot.value.hasEnabledZones && model.snapshot.value.runningTool(SimulationMode.FIXED) }
+            assertTrue(app.container.mockEngine.cleanupPending)
+            click("Stop")
+            ui.waitUntil(10000) { model.snapshot.value.mode == SimulationMode.WATCH && !app.container.mockEngine.cleanupPending }
+        } finally {
+            runBlocking {
+                prefs.editZones { it.filterNot { item -> item.id == zone.id } }
+                prefs.saveFixedSettings(savedFixed)
+                prefs.saveRouteSettings(savedRoute)
+            }
+            if (model.snapshot.value.manualToolActive) SimulationService.stop(app)
+            ui.waitUntil(10000) { model.snapshot.value.runState == RunState.STOPPED }
+        }
+    }
+
+    /** The host sends emulator GPS fixes in response to the two named stages. */
+    @Test fun backgroundVisitsRespectOverrideAndRestoreOnExit() {
+        assumeTrue(InstrumentationRegistry.getArguments().getString("zoneGpsScenario") == "true")
+        assumeTrue(app.container.mockEngine.isMockAppSelected() && app.container.deviceGps.isAvailable())
+        val model = model()
+        val prefs = app.container.preferences
+        val savedFixed = runBlocking { prefs.fixedSettings.first() }
+        val center = GeoPoint(37.7749, -122.4194)
+        val target = GeoPoint(48.8566, 2.3522)
+        val manual = GeoPoint(51.5, -0.12)
+        val zone = TriggerZone("qa-background", "Background QA", center, 150.0, target)
+        val checks = prefs.zoneGpsChecks.value
+        val previousRoute = runBlocking { prefs.routeSettings.first() }
+        val scenario = ui.activityRule.scenario
+        fun awaitState(predicate: (SimulationSnapshot) -> Boolean) =
+            runBlocking { withTimeout(55000) { model.snapshot.first(predicate) } }
+        try {
+            runBlocking {
+                prefs.saveFixedSettings(FixedSettings(manual, 250))
+                prefs.editZones { it + zone }
+            }
+            awaitState { it.mode == SimulationMode.WATCH }
+            scenario.moveToState(Lifecycle.State.CREATED)
+            android.util.Log.i("MockingbirdZoneQa", "outside")
+            awaitState { it.zoneReadings[zone.id]?.outsideConfirmed == true }
+
+            android.util.Log.i("MockingbirdZoneQa", "inside")
+            awaitState { it.activatedZone == zone.name && it.report.state == FixState.SIMULATED &&
+                it.current?.distanceMetersTo(target)?.let { distance -> distance < 0.1 } == true }
+
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            click("Fixed")
+            click("Start")
+            waitFor("Override zone with Fixed?")
+            ui.onNodeWithText("Starting Fixed replaces Background QA", substring = true).assertIsDisplayed()
+            click("Cancel")
+            assertEquals(zone.name, model.snapshot.value.activatedZone)
+            click("Start")
+            click("Start Fixed")
+            awaitState { it.manualToolActive && it.report.state == FixState.SIMULATED &&
+                it.current?.distanceMetersTo(manual)?.let { distance -> distance < 0.1 } == true }
+
+            assertEquals(setOf(zone.id), model.snapshot.value.bypassedZoneIds)
+            click("Stop")
+            val first = awaitState { it.mode == SimulationMode.WATCH && it.zoneReadings[zone.id]?.position == ZonePosition.INSIDE }
+            val next = awaitState { it.mode == SimulationMode.WATCH && it.report.elapsedMs > first.report.elapsedMs &&
+                it.zoneReadings[zone.id]?.position == ZonePosition.INSIDE }
+            assertNull(next.activatedZone)
+            assertFalse(next.zoneReadings.getValue(zone.id).outsideConfirmed)
+            assertTrue(zone.id in next.bypassedZoneIds)
+
+            android.util.Log.i("MockingbirdZoneQa", "outside")
+            awaitState { it.zoneReadings[zone.id]?.outsideConfirmed == true && it.bypassedZoneIds.isEmpty() }
+            click("Zones")
+            if (!checks) {
+                ui.onNodeWithContentDescription("Automatic GPS checks").performScrollTo().performClick()
+                waitFor("Allow GPS checks during simulation?")
+                click("Allow checks")
+            }
+            assertTrue(prefs.zoneGpsChecks.value)
+            val route = RouteSettings(listOf(manual, manual.destination(5000.0, 90f)), drawDirect = true)
+            ui.runOnIdle { model.routeDraft.value = route }
+            click("Route")
+            click("Start")
+            awaitState { it.runningTool(SimulationMode.ROUTE) && it.report.state == FixState.SIMULATED &&
+                (it.progress?.fraction ?: 0f) > 0f }
+            click("Pause")
+            val paused = awaitState { it.runState == RunState.PAUSED }
+            scenario.moveToState(Lifecycle.State.CREATED)
+            android.util.Log.i("MockingbirdZoneQa", "inside")
+            awaitState { it.activatedZone == zone.name && it.interruptedTool == SimulationMode.ROUTE &&
+                it.current?.distanceMetersTo(target)?.let { gap -> gap < 0.1 } == true }
+            android.util.Log.i("MockingbirdZoneQa", "outside")
+            val restored = awaitState { it.runningTool(SimulationMode.ROUTE) && it.runState == RunState.PAUSED &&
+                it.report.state == FixState.SIMULATED }
+            assertEquals(paused.progress, restored.progress)
+            assertTrue(restored.current!!.distanceMetersTo(paused.current!!) < 0.1)
+            assertTrue(restored.bypassedZoneIds.isEmpty())
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            click("Resume")
+            awaitState { (it.progress?.fraction ?: 0f) > restored.progress!!.fraction }
+            click("Stop")
+            awaitState { it.mode == SimulationMode.WATCH }
+            android.util.Log.i("MockingbirdZoneQa", "inside")
+            awaitState { it.activatedZone == zone.name && it.report.state == FixState.SIMULATED }
+            click("Stop action")
+            awaitState { it.mode == SimulationMode.WATCH && zone.id in it.bypassedZoneIds }
+        } finally {
+            scenario.moveToState(Lifecycle.State.RESUMED)
+            prefs.allowZoneGpsChecks(checks)
+            runBlocking {
+                prefs.editZones { it.filterNot { item -> item.id == zone.id } }
+                prefs.saveFixedSettings(savedFixed)
+                prefs.saveRouteSettings(previousRoute)
+            }
+            if (model.snapshot.value.manualToolActive) SimulationService.stop(app)
+            awaitState { it.runState == RunState.STOPPED }
+        }
+    }
+
     @Test fun includedAreaPickerSearchesOfflineAndStartsAnEditableDraft() {
         click("Route")
         ui.onNodeWithText("Included areas").performScrollTo().performClick()
-        ui.onNodeWithText("City or country").performTextInput("San Francisco")
+        ui.onNodeWithText("City, state or country").performTextInput("San Francisco")
         ui.onNode(hasText("San Francisco") and !hasSetTextAction()).performClick()
         ui.onNodeWithText("Plan · San Francisco").assertIsDisplayed()
         ui.onNodeWithText("To").assertIsSelected()
@@ -144,7 +299,7 @@ class OfflineWorkflowTest {
         click("Bike")
         ui.onNodeWithText("Included areas").performScrollTo().performClick()
         click("Try a trip")
-        ui.onNodeWithText("City or country").performTextInput("Toronto")
+        ui.onNodeWithText("City, state or country").performTextInput("Toronto")
         ui.onNode(hasText("Toronto") and !hasSetTextAction()).performClick()
         waitFor("Bike · Toronto")
         ui.onNodeWithText("Start").assertIsDisplayed()
@@ -153,7 +308,7 @@ class OfflineWorkflowTest {
 
     @Test fun offlineStreetSearchReturnsANamedStreetWithoutMovingTheActiveSource() {
         click("World")
-        ui.onNodeWithText("Search cities or countries").performTextInput("Market Street, San Francisco")
+        ui.onNodeWithText("Search cities, states or countries").performTextInput("Market Street, San Francisco")
         waitFor("Market Street")
         click("Market Street")
         ui.onNodeWithText("Use point").assertIsEnabled().performClick()

@@ -34,11 +34,11 @@ internal fun RandomScreen(vm: AppViewModel) {
             lon = seed.longitude
         }
     }
-    val active = snapshot.activeRandom
-    val editable = snapshot.runState == RunState.STOPPED
+    val active = snapshot.activeRandom.takeIf { snapshot.runningTool(SimulationMode.RANDOM) }
+    val editable = !snapshot.runningTool(SimulationMode.RANDOM)
     val center = active?.origin ?: lat?.let { y -> lon?.let { x -> GeoPoint(y, x) } }
     val plan = active ?: center?.let(options::settings)
-    val radius = plan?.radiusMeters ?: options.radius.toDouble()
+    val radius = plan?.radiusMeters ?: options.radius
     val showPlan = LocalShowPlan.current
     var measuring by rememberSaveable { mutableStateOf(false) }
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -59,10 +59,10 @@ internal fun RandomScreen(vm: AppViewModel) {
         select = if (!editable) null else { point ->
             if (measuring && center != null) {
                 val distance = center.distanceMetersTo(point).roundToInt()
-                if (distance in 5..2000) {
-                    options.radius = distance.toFloat()
+                if (distance >= 5) {
+                    options.radius = distance.toDouble().coerceAtMost(WORLD_RADIUS_METERS)
                     error = ""
-                } else error = "Choose an edge 5 to 2,000 m from the center."
+                } else error = "Choose an edge at least 5 m from the center."
             } else setCenter(point)
         }
     )
@@ -89,13 +89,19 @@ internal fun RandomScreen(vm: AppViewModel) {
                 Text(when {
                     error.isNotEmpty() -> error
                     measuring -> "Tap the edge of the circle to set its radius."
+                    radius >= WORLD_RADIUS_METERS -> "All locations on Earth are in range."
                     center == null -> "Tap the map, use GPS or open a saved area."
                     else -> "Tap to move the center · ${center.shortLabel()}"
                 }, style = MaterialTheme.typography.bodyMedium,
                     color = if (error.isEmpty()) destinationColor else MaterialTheme.colorScheme.error)
-                MotionControls(options, "Area radius") { error = ""; showPlan() }
-            } else if (active == null) {
-                Text("Stop the current session to edit a random area.")
+                MotionControls(options, "Area radius") {
+                    if (options.radius >= WORLD_RADIUS_METERS) {
+                        measuring = false
+                        if (center == null) setCenter(worldCenter)
+                    }
+                    error = ""
+                    showPlan()
+                }
             } else {
                 TextButton(onClick = showPlan) { Text("Show whole area") }
             }
@@ -105,7 +111,7 @@ internal fun RandomScreen(vm: AppViewModel) {
                 if (editable) OutlinedButton(enabled = plan != null, modifier = Modifier.weight(1f),
                     onClick = { naming = true }) { Text("Save area") }
                 Box(Modifier.weight(1f)) {
-                    TransportControls(snapshot, { plan?.let { vm.updateRandom(it) } },
+                    TransportControls(snapshot, SimulationMode.RANDOM, { plan?.let { vm.updateRandom(it) } },
                         vm::pause, vm::resume, vm::stop, startEnabled = plan != null)
                 }
             }

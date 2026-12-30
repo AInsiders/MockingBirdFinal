@@ -34,13 +34,30 @@ class MapScreenTest {
 
     @Test fun offlineWorldSearchReturnsASelectableCity() {
         ui.onNodeWithText("World").performClick()
-        ui.onNodeWithText("Search cities or countries").performTextInput("Tokyo")
-        ui.waitUntil(15000) { ui.onAllNodesWithText("Japan").fetchSemanticsNodes().isNotEmpty() }
-        ui.onNode(hasText("Tokyo") and !hasSetTextAction()).performClick()
+        ui.onNodeWithText("Search cities, states or countries").performTextInput("Tokyo")
+        ui.waitUntil(15000) { ui.onAllNodesWithText("Japan", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        ui.onAllNodes(hasText("Tokyo") and !hasSetTextAction()).onFirst()
+            .assert(hasText("Streets and trails")).performClick()
         ui.onNodeWithText("Use point").assertIsEnabled().performClick()
         ui.onNodeWithText("35.68950", substring = true).assertIsDisplayed()
         ui.onNodeWithContentDescription("Current location").performClick()
         ui.onNodeWithText("35.68950", substring = true).assertIsDisplayed()
+    }
+
+    @Test fun offlineWorldSearchFindsTennesseeAndNashvilleStreetDetail() {
+        ui.onNodeWithText("World").performClick()
+        val search = ui.onNode(hasSetTextAction())
+        search.performTextInput("Tennessee")
+        ui.waitUntil(15000) {
+            ui.onAllNodesWithText("State · United States", substring = true).fetchSemanticsNodes().isNotEmpty()
+        }
+        ui.onNode(hasText("Tennessee") and !hasSetTextAction()).performClick()
+        ui.onNodeWithText("Use point").assertIsEnabled()
+        search.performTextInput("Nashville, TN")
+        ui.waitUntil(15000) { ui.onAllNodesWithText("Streets and trails").fetchSemanticsNodes().isNotEmpty() }
+        ui.onNode(hasText("Nashville") and !hasSetTextAction()).performClick()
+        ui.onNodeWithText("Use point").assertIsEnabled().performClick()
+        ui.onNodeWithText("36.16", substring = true).assertIsDisplayed()
     }
 
     @Test fun zoneEditorKeepsItsFirstMapWhenSwitchingViews() {

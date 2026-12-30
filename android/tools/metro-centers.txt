@@ -114,3 +114,17 @@ Luxemburg|Luxembourg|LU|49.611|6.13
 Cracow|Kraków|PL|50.063|19.939
 Riga|Riga|LV|56.949|24.106
 Tallinn|Tallinn|EE|59.437|24.755
+BristolTN|Bristol|US|36.578|-82.184
+Chattanooga|Chattanooga|US|35.046|-85.309
+Clarksville|Clarksville|US|36.529|-87.36
+Cookeville|Cookeville|US|36.162|-85.502
+Crossville|Crossville|US|35.949|-85.027
+FranklinTN|Franklin|US|35.925|-86.869
+JacksonTN|Jackson|US|35.615|-88.814
+JohnsonCity|Johnson City|US|36.315|-82.352
+Kingsport|Kingsport|US|36.543|-82.56
+Knoxville|Knoxville|US|35.962|-83.922
+Memphis|Memphis|US|35.139|-90.041
+Murfreesboro|Murfreesboro|US|35.846|-86.391
+Nashville|Nashville|US|36.163|-86.778
+PigeonForge|Pigeon Forge and Gatlinburg|US|35.786|-83.554

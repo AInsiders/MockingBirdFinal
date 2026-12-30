@@ -38,6 +38,17 @@ class CoverageTest {
         assertTrue(atlas.search("Market Street, Unknown", result.point).isEmpty())
     }
 
+    @Test fun tennesseePacksIncludeStreetSearchAcrossTheState() = runBlocking {
+        val areas = atlas.regions.filter { it.subdivision == "Tennessee" }
+        assertEquals(14, areas.size)
+        assertTrue(areas.all { it.code == "US" })
+        val broadway = atlas.search("Broadway, Nashville", null).first()
+        assertEquals("Broadway", broadway.name)
+        assertEquals("Nashville", atlas.near(broadway.point)?.city)
+        assertEquals("Beale Street", atlas.search("Beale Street, Memphis", null).first().name)
+        assertEquals("Market Street", atlas.search("Market Street, Chattanooga", null).first().name)
+    }
+
     private fun nearestStreet(area: StreetMap, location: GeoPoint): GeoPoint? {
         val lat = location.latitude * 100000
         val lon = location.longitude * 100000

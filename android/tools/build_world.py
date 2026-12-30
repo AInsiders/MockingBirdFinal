@@ -24,10 +24,12 @@ SOURCES = {
     name: f'https://naturalearth.s3.amazonaws.com/10m_{theme}/ne_10m_{name}.zip'
     for theme, names in [
         ('physical', ['lakes', 'rivers_lake_centerlines']),
-        ('cultural', ['admin_0_countries', 'admin_1_states_provinces_lines', 'urban_areas', 'roads'])
+        ('cultural', ['admin_0_countries', 'admin_1_states_provinces', 'admin_1_states_provinces_lines',
+                      'urban_areas', 'roads'])
     ] for name in names
 }
-SOURCES['cities15000'] = 'https://download.geonames.org/export/dump/cities15000.zip'
+for name in ('cities5000.zip', 'cities1000.zip', 'admin1CodesASCII.txt'):
+    SOURCES[name] = f'https://download.geonames.org/export/dump/{name}'
 # Fixed-point tile coordinates keep adequate detail when zooming into the last level.
 UNITS = 1 << 20
 LEVELS = [(0, 2), (3, 4), (5, 7), (8, 13)]
@@ -55,24 +57,55 @@ def places():
             names[code] = name
         if -90 <= item.LABEL_Y <= 90 and -180 <= item.LABEL_X <= 180:
             countries.append((item.LABELRANK, name, code, item.LABEL_Y, item.LABEL_X, item.MIN_LABEL))
-    cities = []
-    with ZipFile(cache / 'cities15000.zip') as z, z.open('cities15000.txt') as rows:
-        for row in rows:
-            cells = row.decode('utf8').rstrip().split('\t')
-            name, alternate = cells[1:3]
-            pop = int(cells[14])
-            capital = cells[7] == 'PPLC'
-            zoom = 4 if pop >= 4000000 else 5 if capital or pop >= 1000000 else (
-                6 if pop >= 300000 else 7 if pop >= 100000 else 8 if pop >= 45000 else 9)
-            cities.append((pop + capital * 500000, name, alternate, cells[8], cells[4], cells[5], zoom))
+    divisions = {}
+    with (cache / 'admin1CodesASCII.txt').open(encoding='utf8') as admin:
+        for line in admin:
+            code, name, _, _ = line.rstrip('\n').split('\t')
+            divisions[code] = name
+    regions = []
+    aliases = {}
+    fields = ('name', 'name_en', 'iso_a2', 'iso_3166_2', 'gn_a1_code',
+              'latitude', 'longitude', 'min_label', 'labelrank', 'type_en')
+    for _, item in features('admin_1_states_provinces', fields):
+        code = item.iso_a2
+        if code not in names or not item.name or not (-90 <= item.latitude <= 90 and -180 <= item.longitude <= 180):
+            continue
+        name = item.name_en or item.name
+        short = item.iso_3166_2.partition('-')[2]
+        if item.gn_a1_code and item.gn_a1_code != '-99':
+            aliases[item.gn_a1_code] = (name, short)
+        regions.append((item.labelrank, name, item.name, code, item.latitude, item.longitude,
+                        max(4, min(8, round(item.min_label))), short, item.type_en))
+    cities = {}
+    for dataset in ('cities5000', 'cities1000'):
+        with ZipFile(cache / f'{dataset}.zip') as z, z.open(f'{dataset}.txt') as entries:
+            for row in entries:
+                cells = row.decode('utf8').rstrip('\n').split('\t')
+                code = cells[8]
+                if dataset == 'cities1000' and code != 'US' and cells[0] not in cities:
+                    continue
+                name, alternate = cells[1:3]
+                pop = int(cells[14])
+                capital = cells[7] == 'PPLC'
+                zoom = 4 if pop >= 4000000 else 5 if capital or pop >= 1000000 else (
+                    6 if pop >= 300000 else 7 if pop >= 100000 else 8 if pop >= 45000 else
+                    9 if pop >= 15000 else 10 if pop >= 5000 else 11)
+                key = code + '.' + cells[10]
+                division, short = aliases.get(key, (divisions.get(key, ''), cells[10] if code == 'US' else ''))
+                cities[cells[0]] = (pop + capital * 500000, name, alternate, code,
+                                    cells[4], cells[5], zoom, division, short)
     rows = []
     for _, name, code, lat, lon, zoom in sorted(countries):
         rows.append(('C', name, '', code, name, lat, lon, max(1, round(zoom))))
-    for _, name, alternate, code, lat, lon, zoom in sorted(cities, reverse=True):
-        rows.append(('P', name, alternate if alternate != name else '', code, names.get(code, code), lat, lon, zoom))
+    for _, name, alternate, code, lat, lon, zoom, short, kind in sorted(regions):
+        rows.append(('R', name, alternate if alternate != name else '', code, names[code], lat, lon, zoom,
+                     '', short, kind))
+    for _, name, alternate, code, lat, lon, zoom, division, short in sorted(cities.values(), reverse=True):
+        rows.append(('P', name, alternate if alternate != name else '', code, names.get(code, code), lat, lon,
+                     zoom, division, short))
     data = ''.join('\t'.join(map(str, row)) + '\n' for row in rows)
     (OUTPUT / 'places.mbz').write_bytes(gzip.compress(data.encode('utf-8'), mtime=0))
-    print(len(countries), 'countries and territories,', len(cities), 'cities')
+    print(len(countries), 'countries and territories,', len(regions), 'regions,', len(cities), 'cities and towns')
 
 
 def roads():
@@ -269,8 +302,13 @@ if __name__ == '__main__':
     cache = args.cache.resolve()
     cache.mkdir(exist_ok=True, parents=True)
     OUTPUT.mkdir(exist_ok=True, parents=True)
-    for name, url in SOURCES.items():
-        dest = cache / (name + '.zip')
+    place_sources = {'admin_0_countries', 'admin_1_states_provinces', 'cities5000.zip',
+                     'cities1000.zip', 'admin1CodesASCII.txt'}
+    graph_sources = {'admin_0_countries', 'lakes', 'urban_areas', 'roads'}
+    atlas_sources = set(SOURCES) - (place_sources - {'admin_0_countries'})
+    for name in {'places': place_sources, 'graph': graph_sources, 'atlas': atlas_sources}.get(args.only, SOURCES):
+        url = SOURCES[name]
+        dest = cache / (name if Path(name).suffix else name + '.zip')
         if not dest.exists():
             urlretrieve(url, dest)
         print(hashlib.sha256(dest.read_bytes()).hexdigest(), name, flush=True)

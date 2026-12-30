@@ -67,7 +67,7 @@ fun WorldPicker(
                         catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                         catch (_: java.io.IOException) { emptyList() }
                         catch (_: IllegalArgumentException) { emptyList() }
-                        val exact = cities.takeWhile { it.name.equals(text, true) }
+                        val exact = cities.takeWhile { it.name.equals(text.substringBefore(',').trim(), true) }
                         value = exact + roads + cities.drop(exact.size)
                     }
                     searching = false
@@ -81,7 +81,13 @@ fun WorldPicker(
                 lon = place.point.longitude
                 centerLat = place.point.latitude
                 centerLon = place.point.longitude
-                zoom = if (place.street) 18.0 else if (place.countryLabel) (place.zoom + 2.0).coerceIn(3.5, 9.0) else if (coverage?.near(place.point) != null) 14.5 else 10.0
+                zoom = when {
+                    place.street -> 18.0
+                    place.countryLabel -> (place.zoom + 2.0).coerceIn(3.5, 9.0)
+                    place.regionType != null -> (place.zoom + 2.0).coerceAtMost(8.0)
+                    coverage?.near(place.point) != null -> 14.5
+                    else -> 10.0
+                }
                 revision++
             }
             Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().padding(horizontal = 12.dp),
@@ -95,8 +101,8 @@ fun WorldPicker(
                     modifier = Modifier.widthIn(max = 1080.dp).fillMaxWidth().padding(bottom = 10.dp),
                     shape = RoundedCornerShape(24.dp),
                     leadingIcon = { Icon(Icons.Default.Search, null) },
-                    placeholder = { Text(if (localCity != null && zoom > 0.0) "Street in ${localCity.city}, city or country"
-                        else "Search cities or countries") },
+                    placeholder = { Text(if (localCity != null && zoom > 0.0) "Place or street in ${localCity.city}"
+                        else "Search cities, states or countries") },
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(onSearch = { results.firstOrNull()?.let(::select) }),
                     trailingIcon = if (query.isEmpty()) null else {
@@ -160,7 +166,7 @@ fun WorldPicker(
                             shape = RoundedCornerShape(22.dp), shadowElevation = 6.dp) {
                             LazyColumn {
                                 if (results.isEmpty()) item {
-                                    Text(if (searching || places == null) "Searching offline…" else "No match. Try a city or a street with its city, like Market Street, San Francisco.",
+                                    Text(if (searching || places == null) "Searching offline…" else "No match. Try a city, state, or a street with its city.",
                                         Modifier.padding(18.dp), style = MaterialTheme.typography.bodyMedium)
                                 }
                                 items(results) { place ->
@@ -168,13 +174,20 @@ fun WorldPicker(
                                         Row(Modifier.fillMaxWidth().padding(14.dp),
                                             horizontalArrangement = Arrangement.spacedBy(12.dp),
                                             verticalAlignment = Alignment.CenterVertically) {
-                                            Icon(if (place.countryLabel) Icons.Default.Public else Icons.Default.Place, null,
+                                            Icon(if (place.countryLabel || place.regionType != null) Icons.Default.Public else Icons.Default.Place, null,
                                                 tint = MaterialTheme.colorScheme.primary)
                                             Column(Modifier.weight(1f)) {
                                                 Text(place.name, style = MaterialTheme.typography.titleMedium)
-                                                Text(if (place.countryLabel) "Country or territory" else place.country,
+                                                val description = when {
+                                                    place.countryLabel -> "Country or territory"
+                                                    place.regionType != null -> "${place.regionType} · ${place.country}"
+                                                    place.subdivision.isNotEmpty() && !place.subdivision.equals(place.name, true) ->
+                                                        "${place.subdivision} · ${place.country}"
+                                                    else -> place.country
+                                                }
+                                                Text(description,
                                                     color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                                if (!place.street && !place.countryLabel && coverage?.near(place.point) != null) {
+                                                if (!place.street && !place.countryLabel && place.regionType == null && coverage?.near(place.point) != null) {
                                                     Text("Streets and trails", style = MaterialTheme.typography.labelSmall,
                                                         color = MaterialTheme.colorScheme.primary)
                                                 }
@@ -193,7 +206,7 @@ fun WorldPicker(
                     Column(Modifier.weight(1f)) {
                         Text(name.ifBlank { if (chosen == null) "Tap to place a pin" else "Selected point" },
                             maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium)
-                        Text(chosen?.let { "%.5f, %.5f".format(it.latitude, it.longitude) } ?: "City, country or street and city",
+                        Text(chosen?.let { "%.5f, %.5f".format(it.latitude, it.longitude) } ?: "City, region or street and city",
                             style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     }
                     Button(enabled = chosen != null, onClick = { chosen?.let(onChoose) }) { Text(action) }

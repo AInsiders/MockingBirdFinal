@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.dp
 import com.mockingbird.location.data.RunState
 import com.mockingbird.location.data.SimulationMode
 import com.mockingbird.location.data.SimulationSnapshot
+import com.mockingbird.location.data.manualToolActive
 
 @Composable
 internal fun hasLocationAccess(): Boolean {
@@ -97,13 +98,31 @@ fun StatusBanner(snapshot: SimulationSnapshot) {
             Text("Real location visible through ${snapshot.report.source}.", color = androidx.compose.ui.graphics.Color(snapshot.report.state.color))
         }
         snapshot.activatedZone?.let { Text("Triggered by $it", color = MaterialTheme.colorScheme.onSurfaceVariant) }
+        snapshot.interruptedTool?.let {
+            Text("${it.label()} resumes on exit.", style = MaterialTheme.typography.bodySmall)
+        }
+        if (snapshot.manualToolActive && snapshot.hasEnabledZones) {
+            Text(if (snapshot.bypassedZoneIds.isNotEmpty()) "Manual override · current visit skipped"
+                else "Watching for zone entry", style = MaterialTheme.typography.bodySmall)
+        }
+        if (snapshot.checkingGps) Text("Checking zones · Real GPS may be visible",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
+        else if (snapshot.waitingForZoneGps) Text("Waiting for a real fix to check zones",
+            style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary)
         snapshot.activeRandom?.let { area ->
             snapshot.current?.let { current ->
-                val offset = "%.1f".format(area.origin.distanceMetersTo(current))
+                val offset = com.mockingbird.location.ui.screens.distanceLabel(area.origin.distanceMetersTo(current))
+                val radius = com.mockingbird.location.ui.screens.radiusLabel(area.radiusMeters)
                 val pace = if (area.walking) " · ${"%.1f".format(current.speedMps * 3.6)} km/h" else ""
-                Text("$offset m from center · ${area.radiusMeters.toInt()} m radius$pace",
+                Text("$offset from center · $radius$pace",
                     style = MaterialTheme.typography.labelLarge)
             }
+        }
+        snapshot.nextRandomSeconds?.let { seconds ->
+            val remaining = com.mockingbird.location.ui.screens.intervalText(seconds)
+            val label = if (snapshot.runState == RunState.PAUSED) "Timer paused" else "Next point in"
+            Text("$label $remaining", style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary)
         }
         snapshot.motion?.let {
             Text("$it · ${"%.1f".format((snapshot.current?.speedMps ?: 0f) * 3.6)} km/h",
@@ -134,6 +153,7 @@ fun StatusBanner(snapshot: SimulationSnapshot) {
 @Composable
 fun TransportControls(
     snapshot: SimulationSnapshot,
+    tool: SimulationMode,
     onStart: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
@@ -141,17 +161,18 @@ fun TransportControls(
     startEnabled: Boolean = true
 ) {
     val allowed = snapshot.mockProviderReady && hasLocationAccess()
+    val manualRun = if (snapshot.manualToolActive && snapshot.mode == tool) snapshot.runState else RunState.STOPPED
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        when (snapshot.runState) {
+        when (manualRun) {
             RunState.STOPPED -> {
                 Button(onClick = onStart, enabled = startEnabled && allowed, modifier = Modifier.weight(1f)) {
                     Text("Start")
                 }
             }
-            RunState.RUNNING -> if (snapshot.mode != SimulationMode.WATCH) {
+            RunState.RUNNING -> {
                 FilledTonalButton(onClick = onPause, modifier = Modifier.weight(1f)) {
                     Text("Pause")
                 }
@@ -162,8 +183,8 @@ fun TransportControls(
                 }
             }
         }
-        if (snapshot.runState != RunState.STOPPED) OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f)) {
-            Text(if (snapshot.mode == SimulationMode.WATCH) "Disarm zones" else "Stop")
+        if (manualRun != RunState.STOPPED) OutlinedButton(onClick = onStop, modifier = Modifier.weight(1f)) {
+            Text("Stop")
         }
     }
 }
@@ -227,3 +248,4 @@ fun parseCoord(lat: String, lon: String): Pair<Double, Double>? {
     if (a !in -90.0..90.0 || b !in -180.0..180.0) return null
     return a to b
 }
+

@@ -19,14 +19,18 @@ import com.mockingbird.location.data.label
 internal val LocalSimulation = compositionLocalOf { SimulationSnapshot() }
 
 private fun SimulationSnapshot.statusText(): String {
-    val name = if (mode == SimulationMode.IDLE) "Off" else mode.label()
+    val name = when {
+        mode == SimulationMode.IDLE -> "Off"
+        activatedZone != null -> "Zone"
+        else -> mode.label()
+    }
     val fix = when {
         report.state == FixState.EXPOSED -> "Real visible"
         report.state == FixState.CONNECTING && mode == SimulationMode.IDLE -> "Finding GPS"
         report.state == FixState.CONNECTING && current != null -> "Verifying"
         message == "Route finished" -> "Arrived"
         runState == RunState.PAUSED -> "Paused"
-        mode == SimulationMode.WATCH && report.state == FixState.REAL -> "Armed"
+        mode == SimulationMode.WATCH && report.state == FixState.REAL -> "Watching"
         report.state == FixState.REAL -> "Real GPS"
         else -> report.state.label
     }

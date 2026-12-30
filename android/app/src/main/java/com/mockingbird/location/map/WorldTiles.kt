@@ -18,9 +18,8 @@ import java.nio.ByteBuffer
 import java.util.zip.InflaterInputStream
 
 /** A bounded shared cache of local vector blocks. Reading and drawing happen on tile workers. */
-private object Atlas {
-    private const val FILE = "world.atlas"
-    private val blocks = object : LruCache<Int, ByteArray>(4 * 1024 * 1024) {
+private class Atlas(private val file: String, maxBytes: Int) {
+    private val blocks = object : LruCache<Int, ByteArray>(maxBytes) {
         override fun sizeOf(key: Int, value: ByteArray) = value.size
     }
     private lateinit var keys: IntArray
@@ -28,7 +27,7 @@ private object Atlas {
     private lateinit var lengths: IntArray
 
     private fun loadIndex(assets: AssetManager) {
-        DataInputStream(assets.open(FILE).buffered()).use { input ->
+        DataInputStream(assets.open(file).buffered()).use { input ->
             check(input.readInt() == 0x4d424131) // MBA1
             val count = input.readInt()
             positions = IntArray(count)
@@ -49,7 +48,7 @@ private object Atlas {
         val index = keys.binarySearch(key)
         if (index < 0) return null // Open ocean
         val compressed = ByteArray(lengths[index])
-        assets.openFd(FILE).use { descriptor ->
+        assets.openFd(file).use { descriptor ->
             DataInputStream(descriptor.createInputStream()).use { input ->
                 check(input.skipBytes(positions[index]) == positions[index])
                 input.readFully(compressed)
@@ -60,6 +59,17 @@ private object Atlas {
 }
 
 internal class WorldTiles(private val context: Context) : MapTileModuleProviderBase(2, 96) {
+    private companion object {
+        const val REGIONAL_ZOOM = 10
+        val world = Atlas("world.atlas", 4 * 1024 * 1024)
+        val regional = Atlas("regional-roads.atlas", 2 * 1024 * 1024)
+
+        fun sourceKey(zoom: Int, x: Int, y: Int, source: Int): Int {
+            val shift = zoom - source
+            return (source shl 20) or ((x shr shift) shl 10) or (y shr shift)
+        }
+    }
+
     override fun getName() = "Offline world"
     override fun getThreadGroupName() = "Atlas"
     override fun getUsesDataConnection() = false
@@ -78,14 +88,16 @@ internal class WorldTiles(private val context: Context) : MapTileModuleProviderB
                 z >= 3 -> 3
                 else -> 0
             }
-            val shift = z - source
-            val key = (source shl 20) or ((x shr shift) shl 10) or (y shr shift)
-            val block = Atlas.block(context.assets, key)
+            val block = world.block(context.assets, sourceKey(z, x, y, source))
+            val roads = if (z >= REGIONAL_ZOOM) {
+                regional.block(context.assets, sourceKey(z, x, y, REGIONAL_ZOOM))
+            } else null
             val bitmap = createBitmap(256, 256)
             bitmap.density = Bitmap.DENSITY_NONE
             val canvas = Canvas(bitmap)
             canvas.drawColor(0xFF102C39.toInt())
-            if (block != null) drawBlock(canvas, block, z, x, y, 1 shl shift)
+            if (block != null) drawBlock(canvas, block, z, x, y, 1 shl (z - source), hideRoads = roads != null)
+            if (roads != null) drawBlock(canvas, roads, z, x, y, 1 shl (z - REGIONAL_ZOOM), regionalRoads = true)
             // A subtle reference grid keeps panning legible beyond the geographic detail.
             if (z >= 12) {
                 val paint = Paint().also { it.color = 0x2276ABAC; it.strokeWidth = 1f }
@@ -98,7 +110,10 @@ internal class WorldTiles(private val context: Context) : MapTileModuleProviderB
         }
     }
 
-    private fun drawBlock(canvas: Canvas, block: ByteArray, zoom: Int, x: Int, y: Int, scale: Int) {
+    private fun drawBlock(
+        canvas: Canvas, block: ByteArray, zoom: Int, x: Int, y: Int, scale: Int,
+        hideRoads: Boolean = false, regionalRoads: Boolean = false
+    ) {
         val data = ByteBuffer.wrap(block)
         val multiplier = scale / 4096f
         val originX = (x % scale) * 256
@@ -112,6 +127,13 @@ internal class WorldTiles(private val context: Context) : MapTileModuleProviderB
         while (data.hasRemaining()) {
             val layer = data.get().toInt()
             val contours = data.short.toInt() and 65535
+            if (hideRoads && layer in 6..7) {
+                repeat(contours) {
+                    val coordinates = data.int
+                    data.position(data.position() + coordinates * 8)
+                }
+                continue
+            }
             path.rewind()
             repeat(contours) {
                 val count = data.int
@@ -130,14 +152,14 @@ internal class WorldTiles(private val context: Context) : MapTileModuleProviderB
                 3 -> 0xFF42798C // Rivers
                 4 -> 0xFF4B7166 // Regional boundaries
                 5 -> 0xFF739688 // National boundaries and coast
-                6 -> 0xFF899180 // Roads
+                6 -> if (regionalRoads) 0xFF768A85 else 0xFF899180 // Roads
                 else -> 0xFFCEA95F // Highways
             }.toInt()
             paint.strokeWidth = when (layer) {
                 3 -> 0.7f + detail * 0.4f
                 4 -> 0.8f + detail * 0.12f
                 5 -> 1f + detail * 0.18f
-                6 -> 0.85f + detail * 0.5f
+                6 -> if (regionalRoads) 0.8f + detail * 0.2f else 0.85f + detail * 0.5f
                 7 -> 1.25f + detail * 0.7f
                 else -> 0f
             }

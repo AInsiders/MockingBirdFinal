@@ -78,6 +78,7 @@ fun OsmMap(
     resetView: (() -> Unit)? = null,
     cameraRevision: Int = 0,
     following: Boolean = false,
+    frameArea: Boolean = false,
     allowSearch: Boolean = true,
     onRecenter: (() -> Unit)? = null,
     onMapClick: ((GeoPoint) -> Unit)? = null
@@ -88,6 +89,7 @@ fun OsmMap(
     val streetAtlas = LocalStreetAtlas.current
     var showImported by remember(imported) { mutableStateOf(imported?.covers(center) == true) }
     var region by remember(streetAtlas) { mutableStateOf(streetAtlas?.near(center)?.takeIf { zoom >= 11.5 }) }
+    var streetZoom by remember { mutableStateOf(zoom >= 10) }
     val selectedRegion = region.takeUnless { showImported }
     val bundled by androidx.compose.runtime.produceState<StreetMap?>(null, selectedRegion, streetAtlas) {
         value = null
@@ -159,6 +161,7 @@ fun OsmMap(
         fun updateDetail() {
             val point = mapView.mapCenter
             val location = GeoPoint(point.latitude, point.longitude)
+            streetZoom = mapView.zoomLevelDouble >= 10
             showImported = imported?.covers(location) == true
             region = if (mapView.zoomLevelDouble >= 11.5) streetAtlas?.near(location) else null
         }
@@ -183,18 +186,23 @@ fun OsmMap(
         mapView.invalidate()
     }
     val fit = when {
-        size == IntSize.Zero || atlas || following -> 1.0
+        size == IntSize.Zero || atlas || (following && !frameArea) -> 1.0
         routePoints.isNotEmpty() -> minOf(size.width, size.height) * 0.78 / 256.0
         zoneCircles.isNotEmpty() -> minOf(size.width, size.height) * 0.58 / 256.0
         else -> 1.0
     }
-    val adjustedZoom = (zoom + kotlin.math.log2(fit.coerceIn(0.5, 5.0))).coerceIn(1.0, 19.0)
+    val showWorld = (!following || frameArea) && zoom <= 2.0 && zoneCircles.any { it.second >= com.mockingbird.location.data.WORLD_RADIUS_METERS }
+    val adjustedZoom = if (showWorld && size != IntSize.Zero) {
+        kotlin.math.log2(size.width / 256.0).coerceIn(1.0, 19.0)
+    } else (zoom + kotlin.math.log2(fit.coerceIn(0.5, 5.0))).coerceIn(1.0, 19.0)
     androidx.compose.runtime.LaunchedEffect(adjustedZoom, cameraRevision) {
         if (!following || !exploring) mapView.controller.setZoom(adjustedZoom)
     }
-    androidx.compose.runtime.LaunchedEffect(center.latitude, center.longitude, cameraRevision, size, zoom) {
+    androidx.compose.runtime.LaunchedEffect(center.latitude, center.longitude, cameraRevision, size, zoom, showWorld) {
         if (size != IntSize.Zero && (!following || !exploring)) {
-            mapView.controller.setCenter(OsmGeoPoint(center.latitude.coerceIn(-85.051128, 85.051128), center.longitude))
+            val target = if (showWorld) OsmGeoPoint(0.0, 0.0)
+                else OsmGeoPoint(center.latitude.coerceIn(-85.051128, 85.051128), center.longitude)
+            mapView.controller.setCenter(target)
         }
     }
     val routeBorder = remember(routePoints, density) {
@@ -255,7 +263,9 @@ fun OsmMap(
     }
     val circles = remember(zoneCircles) {
         zoneCircles.map { (point, radius, color) ->
-            Polygon(mapView).apply {
+            if (radius >= 100_000.0 || kotlin.math.abs(point.latitude) >= 84.0) {
+                LargeAreaOverlay(point, radius, color)
+            } else Polygon(mapView).apply {
                 points = Polygon.pointsAsCircle(OsmGeoPoint(point.latitude, point.longitude), radius)
                 fillPaint.color = color
                 outlinePaint.color = color or 0xFF000000.toInt()
@@ -320,6 +330,8 @@ fun OsmMap(
             .clip(RoundedCornerShape(8.dp)).background(colors.background.copy(alpha = 0.94f))
             .clickable(onClickLabel = "Map sources") { showSources = true }) {
             Text(when {
+                streets == null && streetZoom && !tight -> "Overview · © OpenStreetMap"
+                streets == null && streetZoom -> "© OpenStreetMap"
                 streets == null -> "Natural Earth · GeoNames"
                 tight -> "© OpenStreetMap"
                 else -> "© OpenStreetMap contributors"
@@ -332,9 +344,10 @@ fun OsmMap(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     if (streets != null) Text(selectedRegion?.city ?: "Local streets", color = colors.primary)
+                    else Text("Overview map. Detailed streets and trails are available in included areas or from a local import.")
                     Text("Street data © OpenStreetMap contributors · ODbL 1.0 · openstreetmap.org/copyright. Built-in extracts from BBBike and Geofabrik.")
                     Text("World map and major roads adapted from Natural Earth (public domain).")
-                    Text("Cities adapted from GeoNames · geonames.org · CC BY 4.0 · creativecommons.org/licenses/by/4.0/")
+                    Text("Cities and towns adapted from GeoNames · geonames.org · CC BY 4.0 · creativecommons.org/licenses/by/4.0/")
                 }
             },
             confirmButton = { TextButton(onClick = { showSources = false }) { Text("Close") } }

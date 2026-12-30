@@ -12,8 +12,6 @@ import android.provider.Settings
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
-import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -52,16 +50,13 @@ fun ZonesScreen(vm: AppViewModel) {
     val routes by vm.routePresets.collectAsStateWithLifecycle()
     val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     val fixed by vm.fixedSettings.collectAsStateWithLifecycle()
+    val checkGps by vm.zoneGpsChecks.collectAsStateWithLifecycle()
+    var consent by rememberSaveable { mutableStateOf(false) }
+    var reset by rememberSaveable { mutableStateOf(false) }
     var edit by rememberSaveable { mutableStateOf<String?>(null) }
     val showPlan = LocalShowPlan.current
     var featuredId by rememberSaveable { mutableStateOf<String?>(null) }
     var showTarget by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(snapshot.mode) {
-        if (snapshot.mode == SimulationMode.WATCH) {
-            showTarget = false
-            featuredId = null
-        }
-    }
     var step by rememberSaveable { mutableIntStateOf(0) }
     val context = LocalContext.current
     var precise by remember { mutableStateOf(false) }
@@ -97,7 +92,7 @@ fun ZonesScreen(vm: AppViewModel) {
         showPlan()
         if (step == 1) step = 0 else edit = null
     }
-    BackHandler(enabled = edit != null && stopped) { cancel() }
+    BackHandler(enabled = edit != null) { cancel() }
     val enabled = zones.filter { it.enabled }
     val missing = enabled.filter { zone ->
         zone.action?.routeId?.let { id -> routes.none { it.id == id && it.points.size >= 2 } } == true
@@ -114,22 +109,21 @@ fun ZonesScreen(vm: AppViewModel) {
     fun newZone() {
         if (seed == null) choosingCenter = true else create(seed)
     }
-    if (edit != null && stopped) {
+    if (edit != null) {
         val existing = zones.firstOrNull { it.id == edit }
         val fallback = GeoPoint(newLat ?: seed?.latitude ?: worldCenter.latitude, newLon ?: seed?.longitude ?: worldCenter.longitude)
         val proposedName = remember(zones) {
             generateSequence(1) { it + 1 }.map { "Zone $it" }.first { candidate -> zones.none { it.name == candidate } }
         }
         key(edit) {
-            ZoneEditor(vm, existing, fallback, routes, gpsEnabled, step, { step = it }, ::cancel,
-                proposedName, gpsEnabled && snapshot.mockProviderReady && existing?.enabled != false &&
-                    missing.none { it.id != existing?.id }
-            ) { savedId, arm ->
+            ZoneEditor(vm, existing, fallback, routes,
+                gpsEnabled && (snapshot.mode == SimulationMode.IDLE || snapshot.mode == SimulationMode.WATCH),
+                step, { step = it }, ::cancel, proposedName) { saved ->
                 showPlan()
-                featuredId = savedId
+                featuredId = saved.id
                 showTarget = false
                 edit = null
-                if (arm) vm.armZones()
+                if (vm.offerGpsChecks && saved.enabled && saved.radiusMeters < WORLD_RADIUS_METERS) consent = true
             }
         }
         return
@@ -152,6 +146,19 @@ fun ZonesScreen(vm: AppViewModel) {
     val conflicts = remember(zones) {
         enabled.associate { zone -> zone.id to enabled.firstOrNull { zone.overlaps(it) } }
     }
+    if (consent) AlertDialog(onDismissRequest = { consent = false },
+        title = { Text("Allow GPS checks during simulation?") },
+        text = { Text("Android replaces device GPS during simulation. If a real reading is unavailable, Mockingbird can release simulated GPS for up to 6 seconds every 30 seconds to check for entry or exit. Other apps may see your real location during a check. You can turn this off in Zones.") },
+        confirmButton = { TextButton(onClick = { vm.allowZoneGpsChecks(true); consent = false }) { Text("Allow checks") } },
+        dismissButton = { TextButton(onClick = { vm.allowZoneGpsChecks(false); consent = false }) { Text("Keep off") } })
+    if (reset) AlertDialog(onDismissRequest = { reset = false },
+        title = { Text("Resume zones now?") },
+        text = { Text("This stops the current tool and checks your device location again. Enabled zones can take over on the next precise fix.") },
+        confirmButton = { TextButton(onClick = { vm.resumeCurrentZones(); reset = false }) { Text("Resume") } },
+        dismissButton = { TextButton(onClick = { reset = false }) { Text("Cancel") } })
+    val zoneRoute = snapshot.activeRoute.takeIf { snapshot.activatedZone != null }
+    val zoneArea = snapshot.activeRandom.takeIf { snapshot.activatedZone != null }
+    val showing = focus?.let { listOf(it) } ?: zones
     val scene = if (target != null) {
         val action = target.action ?: ZoneAction()
         automationMap(location, action.wanderMeters, routes.firstOrNull { it.id == action.routeId })
@@ -161,18 +168,24 @@ fun ZonesScreen(vm: AppViewModel) {
             vm.atlas.near(location) != null -> 15.8
             else -> 12.0
         },
-        markers = zones.distinctBy { it.center }.map { it.name to it.center },
-        circles = zones.map { Triple(it.center, it.radiusMeters, if (it.enabled) ENTRY_FILL else 0x40929895) },
-        select = if (stopped) { pin ->
-            val hit = zones.filter { pin.distanceMetersTo(it.center) <= it.radiusMeters }
+        markers = showing.distinctBy { it.center }.map { it.name to it.center },
+        circles = showing.map { Triple(it.center, it.radiusMeters, if (it.enabled) ENTRY_FILL else 0x40929895) } +
+            listOfNotNull(zoneArea?.let { Triple(it.origin, it.radiusMeters, AREA_FILL) }),
+        path = zoneRoute?.points.orEmpty(),
+        estimates = zoneRoute?.cues.orEmpty(),
+        select = { pin ->
+            val hit = showing.filter { it.radiusMeters < WORLD_RADIUS_METERS && pin.distanceMetersTo(it.center) <= it.radiusMeters }
                 .minByOrNull { pin.distanceMetersTo(it.center) }
             if (hit != null) editZone(hit) else create(pin)
-        } else null
+        }
     )
     ModeLayout(scene, if (target == null) "Trigger zones" else "Preview · ${target.name}",
         when {
             target != null -> "Simulated destination · preview only"
             zones.isEmpty() -> "Tap the map to set an entry area"
+            snapshot.activatedZone != null -> "Active · ${snapshot.activatedZone}"
+            snapshot.bypassedZoneIds.isNotEmpty() -> "Manual override · current visit skipped"
+            snapshot.manualToolActive && snapshot.hasEnabledZones -> "Watching during ${snapshot.mode.label()}"
             else -> "${enabled.size} enabled · ${zones.size} saved"
         }, openByDefault = true, quick = {
         LocationStatus(snapshot)
@@ -184,28 +197,43 @@ fun ZonesScreen(vm: AppViewModel) {
             }) { Text("Location permissions") }
         } else if (!gpsEnabled && stopped) {
             if (snapshot.message in listOf("Stopped", "Idle")) {
-                Text("Turn on device GPS to arm zones.", color = MaterialTheme.colorScheme.secondary)
+                Text("Turn on device GPS to watch zones.", color = MaterialTheme.colorScheme.secondary)
             }
             TextButton(onClick = {
                 try { context.startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS)) }
                 catch (_: android.content.ActivityNotFoundException) { context.startActivity(Intent(Settings.ACTION_SETTINGS)) }
             }) { Text("Location settings") }
         }
-        if (missing.isNotEmpty()) Text("Replace or disable the missing route before arming.", color = MaterialTheme.colorScheme.error)
+        if (missing.isNotEmpty()) Text("Zones with missing routes need a new saved trip.", color = MaterialTheme.colorScheme.error)
         if (focus != null && zones.size > 1) {
             TextButton(onClick = { showPlan(); featuredId = null; showTarget = false }) {
                 Text("Show all entry areas")
             }
         }
-        if (stopped && zones.isEmpty()) {
-            ZoneStep("1", "Draw an entry area", "Choose the center and radius for real GPS.", entryColor)
-            ZoneStep("2", "Choose an action", "Hold a pin, wander or follow a saved trip.", destinationColor)
-            ZoneStep("3", "Arm outside", "Cross into the circle to start the action once.", MaterialTheme.colorScheme.primary)
-        }
-        if (stopped && zones.isNotEmpty()) Text(if (target != null) "Preview only. Arm from outside the entry circle."
-            else "Arm outside the circle. Enter with real GPS to start the simulation once.",
+        if (zones.isEmpty()) Text("Set an entry area and choose what should happen when you arrive.",
             style = MaterialTheme.typography.bodyMedium)
     }, details = {
+        if (snapshot.bypassedZoneIds.isNotEmpty() && snapshot.activatedZone == null) {
+            TextButton(onClick = {
+                if (snapshot.manualToolActive) reset = true
+                else vm.resumeCurrentZones()
+            }) { Text("Resume zones") }
+        }
+        if (snapshot.activatedZone != null) TextButton(onClick = { newZone() }) { Text("New zone") }
+        if (zones.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.weight(1f)) {
+                    Text("Automatic GPS checks", style = MaterialTheme.typography.titleSmall)
+                    Text(if (checkGps) "Brief GPS checks may show your real location to other apps."
+                        else "During simulation, entry and exit wait for an independent real fix. Enable for offline GPS checks.",
+                        style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+                Switch(checked = checkGps, onCheckedChange = {
+                    if (it) consent = true else vm.allowZoneGpsChecks(false)
+                }, modifier = Modifier.semantics { contentDescription = "Automatic GPS checks" })
+            }
+        }
         if (conflicts.values.any { it != null }) {
             Text("Overlapping zones run in list order. Only the first confirmed entry starts.",
                 style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
@@ -213,9 +241,9 @@ fun ZonesScreen(vm: AppViewModel) {
         zones.forEachIndexed { index, zone ->
             key(zone.id) {
                 val watching = snapshot.mode == SimulationMode.WATCH
-                val reading = if (watching) snapshot.zoneReadings[zone.id] else device?.let(zone::readingAt)
+                val reading = snapshot.zoneReadings[zone.id] ?: device?.let(zone::readingAt)
                 val overlap = conflicts[zone.id]
-                ZoneCard(zone, index, zones.size, routes, reading, watching, stopped,
+                ZoneCard(zone, index, zones.size, routes, reading, watching, zone.id in snapshot.bypassedZoneIds,
                     focus?.id == zone.id, target?.id == zone.id, overlap,
                     earlier = overlap != null && zones.indexOf(overlap) < index,
                     select = { showZone(zone, it) },
@@ -228,38 +256,36 @@ fun ZonesScreen(vm: AppViewModel) {
         if (zones.isNotEmpty()) Text("Entry checks use precise GPS on this device. No location history is saved.",
             style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
     }, actions = {
-        if (stopped) Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            if (enabled.isEmpty()) {
-                Button(onClick = { newZone() }, modifier = Modifier.fillMaxWidth()) { Text(if (zones.isEmpty()) "Create zone" else "New zone") }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (snapshot.activatedZone != null) {
+                val paused = snapshot.runState == RunState.PAUSED
+                FilledTonalButton(onClick = if (paused) vm::resume else vm::pause,
+                    enabled = snapshot.message != "Route finished", modifier = Modifier.weight(1f)) {
+                    Text(if (paused) "Resume" else "Pause")
+                }
             } else {
-                OutlinedButton(onClick = { newZone() }, modifier = Modifier.weight(1f)) { Text("New zone") }
-                Button(onClick = vm::armZones, enabled = gpsEnabled && snapshot.mockProviderReady && missing.isEmpty(),
-                    modifier = Modifier.weight(1f)) { Text("Arm zones") }
+                Button(onClick = { newZone() }, modifier = Modifier.weight(1f)) {
+                    Text(if (zones.isEmpty()) "Create zone" else "New zone")
+                }
             }
-        } else TransportControls(snapshot, {}, vm::pause, vm::resume, vm::stop)
+            if (snapshot.activatedZone != null || snapshot.manualToolActive) {
+                OutlinedButton(onClick = vm::stop, modifier = Modifier.weight(1f)) {
+                    Text(if (snapshot.manualToolActive) "Stop tool" else "Stop action")
+                }
+            } else if (stopped && snapshot.hasEnabledZones && gpsEnabled && snapshot.mockProviderReady &&
+                snapshot.bypassedZoneIds.isEmpty()) {
+                OutlinedButton(onClick = vm::resumeZoneMonitoring, modifier = Modifier.weight(1f)) {
+                    Text("Resume zones")
+                }
+            }
+        }
     })
-}
-
-@Composable
-private fun ZoneStep(number: String, title: String, detail: String, tint: androidx.compose.ui.graphics.Color) {
-    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Surface(shape = RoundedCornerShape(12.dp), color = tint.copy(alpha = 0.14f)) {
-            Box(Modifier.size(38.dp), contentAlignment = Alignment.Center) {
-                Text(number, color = tint, style = MaterialTheme.typography.titleMedium)
-            }
-        }
-        Column(Modifier.weight(1f)) {
-            Text(title, style = MaterialTheme.typography.titleSmall)
-            Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-    }
 }
 
 @Composable
 private fun ZoneCard(
     zone: TriggerZone, index: Int, count: Int, routes: List<RoutePreset>, reading: ZoneReading?,
-    watching: Boolean, stopped: Boolean, focused: Boolean, preview: Boolean, overlap: TriggerZone?,
+    watching: Boolean, bypassed: Boolean, focused: Boolean, preview: Boolean, overlap: TriggerZone?,
     earlier: Boolean, select: (Boolean) -> Unit, edit: () -> Unit, toggle: (Boolean) -> Unit,
     first: () -> Unit, delete: () -> Unit
 ) {
@@ -280,49 +306,56 @@ private fun ZoneCard(
                     .heightIn(min = 48.dp), verticalArrangement = Arrangement.Center) {
                     Text(if (count > 1) "${index + 1} · ${zone.name}" else zone.name,
                         style = MaterialTheme.typography.titleMedium)
-                    Text(if (zone.enabled) "${zone.radiusMeters.toInt()} m entry radius" else "Disabled",
+                    Text(when {
+                        !zone.enabled -> "Disabled"
+                        zone.radiusMeters >= WORLD_RADIUS_METERS -> "Whole world"
+                        else -> "${radiusLabel(zone.radiusMeters)} entry radius"
+                    },
                         style = MaterialTheme.typography.bodyMedium,
                         color = if (zone.enabled) entryColor else colors.onSurfaceVariant)
                 }
-                Switch(checked = zone.enabled, enabled = stopped,
+                Switch(checked = zone.enabled,
                     modifier = Modifier.semantics { contentDescription = "Enable ${zone.name}" },
                     onCheckedChange = toggle)
             }
             Text("On entry  →  $action", color = destinationColor, style = MaterialTheme.typography.bodyMedium)
-            if (reading != null && zone.enabled) {
-                Text(reading.description(watching), style = MaterialTheme.typography.bodyMedium,
+            if (bypassed) {
+                Text(if (zone.radiusMeters >= WORLD_RADIUS_METERS) "Skipped until you resume zones" else "Skipped until exit",
+                    style = MaterialTheme.typography.bodyMedium, color = colors.secondary)
+            } else if (reading != null && zone.enabled && zone.radiusMeters < WORLD_RADIUS_METERS) {
+                Text(reading.description(), style = MaterialTheme.typography.bodyMedium,
                     color = if (reading.position == ZonePosition.OUTSIDE) entryColor else colors.secondary)
             }
-            if (watching && zone.enabled && reading == null) Text("Waiting for GPS")
+            if (watching && zone.enabled && reading == null &&
+                (config.routeId == null || routes.any { it.id == config.routeId && it.points.size >= 2 })
+            ) Text("Waiting for GPS")
             if (focused) Text(if (preview) "Target  ${zone.target.shortLabel()}" else "Entry  ${zone.center.shortLabel()}",
                 style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
             if (overlap != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("Overlaps ${overlap.name}", Modifier.weight(1f), style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant)
-                if (stopped && earlier) TextButton(onClick = first) { Text("Move first") }
+                if (earlier) TextButton(onClick = first) { Text("Move first") }
             }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 TextButton(onClick = { select(!preview) }) { Text(if (preview) "Show entry" else "Preview") }
-                if (stopped) {
-                    TextButton(onClick = edit) { Text("Edit zone") }
-                    var deleting by remember { mutableStateOf(false) }
-                    TextButton(onClick = { deleting = true }) { Text("Delete", color = colors.error) }
-                    if (deleting) AlertDialog(onDismissRequest = { deleting = false },
-                        title = { Text("Delete ${zone.name}?") },
-                        confirmButton = { TextButton(onClick = { deleting = false; delete() }) { Text("Delete") } },
-                        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
-                }
+                TextButton(onClick = edit) { Text("Edit zone") }
+                var deleting by remember { mutableStateOf(false) }
+                TextButton(onClick = { deleting = true }) { Text("Delete", color = colors.error) }
+                if (deleting) AlertDialog(onDismissRequest = { deleting = false },
+                    title = { Text("Delete ${zone.name}?") },
+                    confirmButton = { TextButton(onClick = { deleting = false; delete() }) { Text("Delete") } },
+                    dismissButton = { TextButton(onClick = { deleting = false }) { Text("Cancel") } })
             }
         }
     }
 }
 
-private fun ZoneReading.description(watching: Boolean): String {
+private fun ZoneReading.description(): String {
     val edge = if (edgeMeters >= 1000) "${"%.1f".format(edgeMeters / 1000)} km" else "${edgeMeters.roundToInt()} m"
     val accuracy = "±${accuracyMeters.roundToInt()} m"
     return when (position) {
         ZonePosition.OUTSIDE -> "$edge outside · $accuracy"
-        ZonePosition.INSIDE -> if (watching) "Inside · leave and re-enter" else "$edge inside · $accuracy"
+        ZonePosition.INSIDE -> "$edge inside · $accuracy"
         ZonePosition.BOUNDARY -> "At the edge · $accuracy"
         ZonePosition.LOW_ACCURACY -> "GPS uncertainty $accuracy · waiting for precision"
     }
@@ -347,7 +380,7 @@ internal fun GeoPoint.shortLabel() = "%.5f, %.5f".format(latitude, longitude)
 private fun ZoneEditor(
     vm: AppViewModel, existing: TriggerZone?, fallback: GeoPoint, routes: List<RoutePreset>,
     gpsEnabled: Boolean, step: Int, switchStep: (Int) -> Unit, cancel: () -> Unit,
-    proposedName: String, canArm: Boolean, done: (String, Boolean) -> Unit
+    proposedName: String, done: (TriggerZone) -> Unit
 ) {
     val showPlan = LocalShowPlan.current
     val initial = existing?.center ?: fallback
@@ -358,9 +391,8 @@ private fun ZoneEditor(
     var lon by rememberSaveable { mutableStateOf(initial.longitude.coordinateText()) }
     var targetLat by rememberSaveable { mutableStateOf(destination.latitude.coordinateText()) }
     var targetLon by rememberSaveable { mutableStateOf(destination.longitude.coordinateText()) }
-    var radius by rememberSaveable { mutableFloatStateOf(existing?.radiusMeters?.toFloat() ?: 150f) }
+    var radius by rememberSaveable { mutableDoubleStateOf(existing?.radiusMeters ?: 150.0) }
     var measuring by rememberSaveable { mutableStateOf(false) }
-    var armOnSave by rememberSaveable { mutableStateOf(false) }
     var kind by rememberSaveable { mutableIntStateOf(if (config.routeId != null) 2 else if (config.wanderMeters > 0) 1 else 0) }
     val movement = rememberSaveable(saver = MotionOptions.saver) {
         MotionOptions().apply {
@@ -369,7 +401,9 @@ private fun ZoneEditor(
         }
     }
     var choosing by rememberSaveable { mutableStateOf(false) }
-    var interval by rememberSaveable { mutableFloatStateOf(config.intervalMs / 1000f) }
+    var interval by rememberSaveable {
+        mutableFloatStateOf(if (config.wanderMeters > 0) 1f else (config.intervalMs / 1000f).coerceIn(0.2f, 10f))
+    }
     var routeId by rememberSaveable { mutableStateOf(config.routeId ?: routes.firstOrNull()?.id) }
     var speed by rememberSaveable { mutableFloatStateOf(if (config.routeId == null) routes.firstOrNull()?.playback?.speedKmh ?: config.speedKmh else config.speedKmh) }
     var repeat by rememberSaveable { mutableStateOf(if (config.routeId == null) routes.firstOrNull()?.playback?.loop ?: false else config.repeat) }
@@ -412,20 +446,20 @@ private fun ZoneEditor(
         choosing = false
     }
     val scene = if (step == 0) MapScene(entry, mapZoom(entry, radius * 1.8),
-        markers = listOf("Entry" to entry), circles = listOf(Triple(entry, radius.toDouble(), ENTRY_FILL)),
+        markers = listOf("Entry" to entry), circles = listOf(Triple(entry, radius, ENTRY_FILL)),
         search = !measuring,
         select = if (locating) null else { pin ->
             error = ""
             if (measuring) {
                 val meters = entry.distanceMetersTo(pin).roundToInt()
-                if (meters in 10..2000) radius = meters.toFloat()
-                else error = "Choose an edge 10 to 2,000 m from the center."
+                if (meters >= 10) radius = meters.toDouble().coerceAtMost(WORLD_RADIUS_METERS)
+                else error = "Choose an edge at least 10 m from the center."
             } else {
                 lat = pin.latitude.coordinateText()
                 lon = pin.longitude.coordinateText()
             }
         })
-    else automationMap(point, if (kind == 1) movement.radius.toDouble() else 0.0,
+    else automationMap(point, if (kind == 1) movement.radius else 0.0,
         route.takeIf { kind == 2 },
         select = if (kind == 2) null else { fix ->
             targetChosen = true
@@ -434,7 +468,7 @@ private fun ZoneEditor(
         })
     key(step) {
         ModeLayout(scene, if (step == 0) "1 of 2 · Entry area" else "2 of 2 · Automation",
-            if (step == 0) "Real GPS · ${radius.toInt()} m radius" else "On entry to ${name.trim()}",
+            if (step == 0) "Real GPS · ${radiusLabel(radius)}" else "On entry to ${name.trim()}",
             openByDefault = true, quick = {
                 if (step == 1) ChoiceBar(listOf("Hold", "Wander", "Saved trip"), kind) { index ->
                     showPlan()
@@ -469,7 +503,8 @@ private fun ZoneEditor(
                     }) { Text(if (locating) "Locating…" else "Use GPS") }
                 }
                 Text(if (measuring) "Tap the edge to resize the circle. The center stays fixed."
-                    else "Tap to move the center. Enter the blue circle with real GPS to trigger the action.",
+                    else if (radius >= WORLD_RADIUS_METERS) "Starts on the first precise device fix. Use Resume zones after a manual override."
+                    else "Tap to move the center. A real GPS fix inside the circle triggers the action.",
                     style = MaterialTheme.typography.bodyMedium)
                 if (error.isNotEmpty()) Text(error, color = MaterialTheme.colorScheme.error)
                 Surface(onClick = { choosing = true }, enabled = !locating, modifier = Modifier.fillMaxWidth(),
@@ -482,7 +517,7 @@ private fun ZoneEditor(
                             style = MaterialTheme.typography.labelLarge)
                     }
                 }
-                AreaSlider("Entry radius", radius, 10f..2000f, "m") {
+                RadiusControl("Entry radius", radius, 10.0) {
                     radius = it
                     error = ""
                     showPlan()
@@ -533,24 +568,13 @@ private fun ZoneEditor(
                     }
                 }
                 Text(when {
-                    armOnSave && canArm -> "Arm all enabled zones. Enter from outside."
-                    existing?.enabled == false -> "This zone is disabled. Enable it from Trigger zones after saving."
-                    else -> "Arm outside. Enter to run once."
+                    existing?.enabled == false -> "Enable this zone to start watching for entry."
+                    else -> "Enabled zones watch automatically for real GPS entry."
                 }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }, actions = {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(enabled = !saving, onClick = cancel) { Text(if (step == 0) "Cancel" else "Back") }
-                if (step == 1 && canArm) {
-                    Row(Modifier.toggleable(value = armOnSave, enabled = !saving, role = Role.Checkbox,
-                        onValueChange = { armOnSave = it }).semantics {
-                            contentDescription = "Arm enabled zones after saving"
-                        }.heightIn(min = 48.dp).padding(horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Checkbox(checked = armOnSave, onCheckedChange = null, enabled = !saving)
-                        Text("Arm", style = MaterialTheme.typography.labelLarge)
-                    }
-                }
                 Button(enabled = !saving && !locating && center != null && name.isNotBlank() && (step == 0 || target != null),
                     modifier = Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 6.dp, vertical = 8.dp),
                     onClick = {
@@ -566,13 +590,13 @@ private fun ZoneEditor(
                                 walkSpeedKmh = area?.walkSpeedKmh ?: 0f
                             )
                             val item = TriggerZone(existing?.id ?: UUID.randomUUID().toString(), name.trim(), center,
-                                radius.toDouble(), target, existing?.enabled ?: true, action)
+                                radius, target, existing?.enabled ?: true, action)
                             scope.launch {
-                                vm.saveZone(item) { done(item.id, armOnSave && canArm) }.join()
+                                vm.saveZone(item) { done(item) }.join()
                                 saving = false
                             }
                         }
-                    }) { Text(if (step == 0) "Next · Automation" else if (armOnSave && canArm) "Save & arm" else "Save zone") }
+                    }) { Text(if (step == 0) "Next · Automation" else "Save zone") }
             }
         })
     }

@@ -10,6 +10,7 @@ import com.mockingbird.location.data.GeoPoint
 import com.mockingbird.location.data.JoystickSettings
 import com.mockingbird.location.data.LocationPreset
 import com.mockingbird.location.data.RandomSettings
+import com.mockingbird.location.data.RunState
 import com.mockingbird.location.data.RoutePreset
 import com.mockingbird.location.data.RouteSettings
 import com.mockingbird.location.data.playback
@@ -29,6 +30,9 @@ import kotlinx.coroutines.sync.withLock
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
@@ -55,37 +59,91 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val zones = container.preferences.triggerZones
         .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
-    fun visible(show: Boolean) = container.simulation.visible(show)
-    fun refreshMockStatus() = container.simulation.refreshMockStatus()
+    private val resumed = MutableStateFlow(false)
+    private val deviceGpsReady = MutableStateFlow(false)
 
-    fun armZones() = configure(SimulationMode.WATCH, true) { }
+    fun visible(show: Boolean) {
+        resumed.value = show
+        container.simulation.visible(show)
+    }
+
+    fun refreshMockStatus() {
+        deviceGpsReady.value = container.deviceGps.isAvailable()
+        container.simulation.refreshMockStatus()
+    }
+
+    fun resumeZoneMonitoring() {
+        if (!resumed.value || !deviceGpsReady.value || !snapshot.value.mockProviderReady ||
+            snapshot.value.runState != RunState.STOPPED
+        ) return
+        try {
+            SimulationService.watchZones(getApplication())
+        } catch (_: IllegalStateException) {
+            // Android only permits a new location foreground service from a visible app.
+        } catch (_: SecurityException) {
+            // Permission can change between checking it and starting the service.
+        }
+    }
+
     suspend fun devicePoint(): GeoPoint? = kotlinx.coroutines.withTimeoutOrNull(15_000L) {
         container.deviceGps.fixes().first { !it.mock && it.ageMs in 0L..10000L && it.point.accuracy in 0.01f..50f }.point
+    }
+
+    val zoneGpsChecks = container.preferences.zoneGpsChecks
+    fun allowZoneGpsChecks(enabled: Boolean) = container.preferences.allowZoneGpsChecks(enabled)
+    val offerGpsChecks get() = !container.preferences.hasChosenGpsChecks
+    fun resumeCurrentZones() {
+        container.simulation.resumeZones()
+        if (snapshot.value.runState == RunState.STOPPED) resumeZoneMonitoring()
     }
 
     fun pause() = SimulationService.pause(getApplication())
     fun resume() = SimulationService.resume(getApplication())
     fun stop() = SimulationService.stop(getApplication())
 
+    private data class ManualStart(val mode: SimulationMode, val zoneId: String, val save: suspend () -> Unit)
+    private var pendingStart: ManualStart? = null
+    private val overrideMode = MutableStateFlow<SimulationMode?>(null)
+    val zoneOverrideMode = overrideMode.asStateFlow()
+
+    fun cancelZoneOverride() {
+        pendingStart = null
+        overrideMode.value = null
+    }
+
+    fun confirmZoneOverride() {
+        val pending = pendingStart ?: return
+        cancelZoneOverride()
+        configure(pending.mode, run = true, overrideZoneId = pending.zoneId, save = pending.save)
+    }
+
     private var starting = false
-    private fun configure(mode: SimulationMode, run: Boolean, save: suspend () -> Unit) {
+    private fun configure(mode: SimulationMode, run: Boolean, overrideZoneId: String? = null, save: suspend () -> Unit) {
         if (run && starting) return
         if (run) starting = true
         viewModelScope.launch {
             try {
+                val currentZoneId = container.simulation.activeZoneId
+                if (run && currentZoneId != null && currentZoneId != overrideZoneId) {
+                    pendingStart = ManualStart(mode, currentZoneId, save)
+                    overrideMode.value = mode
+                    return@launch
+                }
                 save()
                 if (run) {
-                    if (mode == SimulationMode.JOYSTICK) JoystickOverlayService.start(getApplication())
-                    else SimulationService.start(getApplication(), mode)
+                    if (mode == SimulationMode.JOYSTICK) JoystickOverlayService.start(getApplication(), overrideZoneId)
+                    else SimulationService.start(getApplication(), mode, overrideZoneId)
                 }
             } catch (error: java.io.IOException) {
                 android.widget.Toast.makeText(getApplication(), "Could not save settings. Check storage.", android.widget.Toast.LENGTH_LONG).show()
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (error: SecurityException) {
-                container.simulation.stop("Check location permissions in app settings.")
+                android.widget.Toast.makeText(getApplication(), "Check location permissions in app settings.",
+                    android.widget.Toast.LENGTH_SHORT).show()
             } catch (error: IllegalStateException) {
-                container.simulation.stop("Return to the app to start simulation.")
+                android.widget.Toast.makeText(getApplication(), "Return to the app to start simulation.",
+                    android.widget.Toast.LENGTH_SHORT).show()
             } finally {
                 if (run) starting = false
             }
@@ -114,6 +172,17 @@ class AppViewModel(application: Application) : AndroidViewModel(application) {
     val streets = streetArea.asStateFlow()
 
     init {
+        viewModelScope.launch {
+            combine(resumed, deviceGpsReady, snapshot.map { it.mockProviderReady }.distinctUntilChanged(),
+                container.simulation.zonesAvailable) { visible, gps, selected, enabled ->
+                visible && gps && selected && enabled
+            }.distinctUntilChanged().collect { ready ->
+                if (ready) {
+                    if (snapshot.value.runState == RunState.STOPPED) resumeZoneMonitoring()
+                    else container.simulation.watchZonesIfIdle()
+                }
+            }
+        }
         viewModelScope.launch(Dispatchers.IO) {
             streetLock.withLock {
                 if (streetFile.exists()) {

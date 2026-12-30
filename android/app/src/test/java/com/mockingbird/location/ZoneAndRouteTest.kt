@@ -14,20 +14,19 @@ class ZoneAndRouteTest {
     private val zone = TriggerZone("1", "Home", origin, 100.0, end)
     private val route = RouteSettings(points = listOf(origin, middle, end), speedKmh = 54f)
 
-    @Test fun requireOutsideThenInsideAndOnlyTriggerOnce() {
+    @Test fun firstPreciseInsideFixStartsAndOnlyActualReentryRepeats() {
         val monitor = ZoneEntry(listOf(zone))
-        assertNull(monitor.accept(origin, false, 0))
-        assertNull(monitor.accept(end, false, 0))
         assertEquals(zone, monitor.accept(origin, false, 0))
         assertNull(monitor.accept(origin, false, 0))
         assertNull(monitor.accept(end, false, 0))
-        assertNull(monitor.accept(origin, false, 0))
+        assertNull(monitor.triggered)
+        assertEquals(zone, monitor.accept(origin, false, 0))
     }
 
     @Test fun uncertainAndSimulatedPositionsCannotActivate() {
         val monitor = ZoneEntry(listOf(zone))
         assertNull(monitor.accept(end, true, 0))
-        assertNull(monitor.accept(origin, false, 0))
+        assertNull(monitor.accept(origin, true, 0))
         assertNull(monitor.accept(end, false, 0))
         assertNull(monitor.accept(origin, false, 10001))
         assertNull(monitor.accept(origin.copy(accuracy = 100f), false, 0))
@@ -45,19 +44,64 @@ class ZoneAndRouteTest {
         assertFalse(monitor.readings.getValue("1").outsideConfirmed)
         assertTrue(monitor.readings.getValue("2").outsideConfirmed)
         assertEquals(1.0, monitor.readings.getValue("1").edgeMeters, .001)
-        assertNull(monitor.accept(origin, false, 0))
+        assertEquals(zone, monitor.accept(origin, false, 0))
         assertNull(monitor.accept(end.copy(accuracy = 120f), false, 0))
+        assertEquals(zone, monitor.triggered)
         assertEquals(ZonePosition.LOW_ACCURACY, monitor.readings.getValue("2").position)
         assertNull(monitor.accept(end, true, 0))
         assertTrue(monitor.readings.isEmpty())
         assertEquals(second, monitor.accept(end, false, 10))
     }
 
+    @Test fun manualOverrideStaysUntilPreciseExitAndAnotherRealEntry() {
+        val watch = ZoneEntry(listOf(zone))
+        assertNull(watch.accept(end, false, 0))
+        assertNull(watch.accept(origin, true, 0))
+        assertEquals(zone, watch.accept(origin, false, 0))
+        watch.bypassVisit()
+        assertNull(watch.triggered)
+        assertEquals(setOf(zone.id), watch.bypassed)
+        for (point in listOf(origin, end.copy(accuracy = 75f), origin.destination(101.0, 0f))) {
+            assertNull(watch.accept(point, false, 0))
+        }
+        assertNull(watch.accept(end, true, 0))
+        assertNull(watch.accept(end, false, 10_001))
+        assertNull(watch.accept(origin, false, 0))
+        assertEquals(setOf(zone.id), watch.bypassed)
+        assertNull(watch.accept(end, false, 0))
+        assertTrue(watch.bypassed.isEmpty())
+        assertEquals(zone, watch.accept(origin, false, 0))
+    }
+
+    @Test fun completedEntryDoesNotReplayOrFallThroughToAnOverlappingZone() {
+        val overlapping = zone.copy(id = "2", name = "Second")
+        val watch = ZoneEntry(listOf(zone, overlapping))
+        assertNull(watch.accept(end, false, 0))
+        assertEquals(zone, watch.accept(origin, false, 0))
+
+        watch.bypassVisit()
+        assertNull(watch.accept(origin, false, 0))
+        assertNull(watch.accept(end, false, 0))
+        watch.updateZones(listOf(overlapping, zone))
+        assertEquals(overlapping, watch.accept(origin, false, 0))
+    }
+
+    @Test fun reconfiguringAnEntryCircleDiscardsItsEarlierOutsideFix() {
+        val watch = ZoneEntry(listOf(zone))
+        assertNull(watch.accept(end, false, 0))
+        val expanded = zone.copy(radiusMeters = 350.0)
+        watch.updateZones(listOf(expanded))
+        assertTrue(watch.readings.isEmpty())
+        assertEquals(expanded, watch.accept(origin, false, 0))
+        assertNull(watch.accept(origin.destination(450.0, 90f), false, 0))
+        assertEquals(expanded, watch.accept(origin, false, 0))
+    }
+
     @Test fun tinyZonesWaitForPreciseOutsideAndInsideReadings() {
         val small = zone.copy(radiusMeters = 10.0)
         val watch = ZoneEntry(listOf(small))
         assertNull(watch.accept(end.copy(accuracy = 5.1f), false, 0))
-        assertNull(watch.accept(origin, false, 0))
+        assertNull(watch.accept(origin.copy(accuracy = 5.1f), false, 0))
         assertNull(watch.accept(GeoPoint(Double.NaN, 10.0), false, 0))
         assertNull(watch.accept(end, false, 0))
         assertNull(watch.accept(origin.destination(9.0, 90f), false, 0))

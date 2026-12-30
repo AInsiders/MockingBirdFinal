@@ -26,14 +26,15 @@ if __name__ == "__main__":
     rows = []
     for source in sorted(args.packs.glob("*.tsv")):
         fields = source.read_text(encoding="utf8").strip().split("\t")
-        assert len(fields) == 12 and fields[0] == source.stem and source.stem.isalnum(), source
+        assert len(fields) in (12, 13) and fields[0] == source.stem and source.stem.isalnum(), source
         packed = source.with_suffix(".mbz")
         data = packed.read_bytes()
         assert hashlib.sha256(data).hexdigest() == fields[9], packed
         asset = args.out / packed.name
         if not asset.is_file() or asset.read_bytes() != data:
             shutil.copyfile(packed, asset)
-        rows.append("\t".join(fields + examples.get(source.stem, [])))
+        pins = examples.get(source.stem, [""] * 4 if len(fields) == 13 else [])
+        rows.append("\t".join(fields[:12] + pins + fields[12:]))
     assert rows, "No compiled packs found"
     (args.out / "index.tsv").write_text("\n".join(rows) + "\n", encoding="utf8", newline="\n")
     print(len(rows), "street areas installed")

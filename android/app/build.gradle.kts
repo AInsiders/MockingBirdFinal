@@ -11,8 +11,8 @@ android {
         applicationId = "com.mockingbird.location"
         minSdk = 26
         targetSdk = 37
-        versionCode = 8
-        versionName = "1.2.5"
+        versionCode = 11
+        versionName = "1.2.8"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables.useSupportLibrary = true
     }
@@ -84,3 +84,4 @@ dependencies {
 
 
 }
+

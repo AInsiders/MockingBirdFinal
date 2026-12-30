@@ -29,6 +29,11 @@ enum class RunState {
     PAUSED
 }
 
+const val EARTH_RADIUS_METERS = 6_371_000.0
+// The smallest integral radius covering the antipode. Keep this as a Double, since
+// the last few million whole metres are not exactly representable as Float.
+const val WORLD_RADIUS_METERS = 20_015_087.0
+
 data class GeoPoint(
     val latitude: Double,
     val longitude: Double,
@@ -38,7 +43,7 @@ data class GeoPoint(
     val speedMps: Float = 0f
 ) {
     fun distanceMetersTo(other: GeoPoint): Double {
-        val r = 6371000.0
+        val r = EARTH_RADIUS_METERS
         val dLat = Math.toRadians(other.latitude - latitude)
         val dLon = Math.toRadians(other.longitude - longitude)
         val a = sin(dLat / 2) * sin(dLat / 2) +
@@ -57,7 +62,7 @@ data class GeoPoint(
     }
 
     fun destination(distanceMeters: Double, bearingDegrees: Float): GeoPoint {
-        val r = 6371000.0
+        val r = EARTH_RADIUS_METERS
         val brng = Math.toRadians(bearingDegrees.toDouble())
         val lat1 = Math.toRadians(latitude)
         val lon1 = Math.toRadians(longitude)
@@ -65,9 +70,10 @@ data class GeoPoint(
             (sin(lat1) * cos(distanceMeters / r) +
                 cos(lat1) * sin(distanceMeters / r) * cos(brng)).coerceIn(-1.0, 1.0)
         )
+        // Cancel the common cos(latitude) factor before evaluating at a pole.
         val lon2 = lon1 + atan2(
-            sin(brng) * sin(distanceMeters / r) * cos(lat1),
-            cos(distanceMeters / r) - sin(lat1) * sin(lat2)
+            sin(brng) * sin(distanceMeters / r),
+            cos(lat1) * cos(distanceMeters / r) - sin(lat1) * sin(distanceMeters / r) * cos(brng)
         )
         return copy(
             latitude = Math.toDegrees(lat2),
@@ -189,6 +195,8 @@ data class RandomSettings(
     val walkSpeedKmh: Float = 0f
 ) {
     val walking get() = walkSpeedKmh > 0f
+    // Legacy areas could be saved in tenths of a second.
+    val intervalSeconds get() = ((intervalMs.coerceIn(1_000L, 86_400_000L) + 500L) / 1_000L).toInt()
 }
 
 data class JoystickSettings(
@@ -235,8 +243,20 @@ data class SimulationSnapshot(
     val progress: TripProgress? = null,
     val activeRoute: RouteSettings? = null,
     val activeRandom: RandomSettings? = null,
-    val report: LocationReport = LocationReport()
+    val report: LocationReport = LocationReport(),
+    val hasEnabledZones: Boolean = false,
+    val activeZoneId: String? = null,
+    val bypassedZoneIds: Set<String> = emptySet(),
+    val interruptedTool: SimulationMode? = null,
+    val checkingGps: Boolean = false,
+    val waitingForZoneGps: Boolean = false,
+    val nextRandomSeconds: Int? = null
 )
+
+val SimulationSnapshot.manualToolActive: Boolean
+    get() = runState != RunState.STOPPED && mode != SimulationMode.WATCH && activatedZone == null
+
+fun SimulationSnapshot.runningTool(tool: SimulationMode) = manualToolActive && mode == tool
 
 /** The editing pin, device fix and active simulation have distinct lifetimes. */
 val SimulationSnapshot.cameraPoint: GeoPoint?

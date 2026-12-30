@@ -39,10 +39,10 @@ class RandomMotionTest {
     }
 
     @Test fun scatterIsUniformByAreaAndStationaryAtEachSample() {
-        val model = RandomMotion(area.copy(walkSpeedKmh = 0f, intervalMs = 700), Random(12))
-        assertEquals(700L, model.intervalMs)
+        val model = RandomMotion(area.copy(walkSpeedKmh = 0f, intervalMs = 1_000), Random(12))
+        assertEquals(1_000L, model.intervalMs)
         val squared = (1..8000).map {
-            val p = model.advance(0.7)
+            val p = model.advance(1.0)
             val distance = p.distanceMetersTo(origin) / area.radiusMeters
             assertTrue(distance <= 1.0)
             assertEquals(0f, p.speedMps)
@@ -84,7 +84,7 @@ class RandomMotionTest {
         val order = list.prioritize("b")
         assertEquals(listOf(b, a, c), order)
         val monitor = ZoneEntry(order.prioritize("c"))
-        assertNull(monitor.accept(origin, false, 1))
+        assertNull(monitor.accept(origin, true, 1))
         assertNull(monitor.accept(origin.destination(300.0, 0f), false, 1))
         assertNull(monitor.accept(origin, true, 1))
         assertEquals(b, monitor.accept(origin, false, 1))

@@ -53,6 +53,8 @@ import com.mockingbird.location.ui.components.StatusBanner
 import com.mockingbird.location.ui.components.LocationIndicator
 import com.mockingbird.location.ui.components.TransportControls
 import com.mockingbird.location.ui.components.parseCoord
+import com.mockingbird.location.data.runningTool
+import com.mockingbird.location.data.SimulationMode
 import com.mockingbird.location.data.settings
 
 @Composable
@@ -99,7 +101,8 @@ internal fun PointMode(vm: AppViewModel, mode: String) {
     fun reportedPoint(point: GeoPoint) = if (mode != "fixed") point else point.copy(
         accuracy = horizontal, altitude = altitude.toDouble(), bearing = course, speedMps = 0f)
     val point = coordinates(lat, lon)?.let(::reportedPoint)
-    val stopped = snapshot.runState == com.mockingbird.location.data.RunState.STOPPED
+    val tool = if (mode == "joystick") SimulationMode.JOYSTICK else SimulationMode.FIXED
+    val stopped = !snapshot.runningTool(tool)
     val live = snapshot.current?.takeUnless { stopped }
     val activeHere = snapshot.mode.name.lowercase() == mode
     val origin = point ?: initial ?: device ?: worldCenter
@@ -109,7 +112,7 @@ internal fun PointMode(vm: AppViewModel, mode: String) {
         else -> if (point == null && stopped) "Choose a fixed location" else "Fixed target"
     }
     val nearbyStreets = com.mockingbird.location.ui.map.LocalStreets.current?.covers(origin) == true || vm.atlas.near(origin) != null
-    val mapCenter = if (activeHere && snapshot.activatedZone != null) live ?: origin else origin
+    val mapCenter = origin
     val scene = MapScene(
         center = mapCenter,
         zoom = if (mapCenter == worldCenter && point == null) 2.0 else when (mode) {
@@ -171,7 +174,7 @@ internal fun PointMode(vm: AppViewModel, mode: String) {
                 }
             }) { Text("Save pin") }
             androidx.compose.foundation.layout.Box(Modifier.weight(1f)) {
-                TransportControls(snapshot, onStart = {
+                TransportControls(snapshot, tool, onStart = {
                     if (point != null) {
                         val ms = (interval * 1000).toLong().coerceAtLeast(200)
                         when (mode) {
@@ -188,8 +191,6 @@ internal fun PointMode(vm: AppViewModel, mode: String) {
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PresetsScreen(vm: AppViewModel, onLoaded: (String) -> Unit, onBack: () -> Unit) {
-    val snapshot by vm.snapshot.collectAsStateWithLifecycle()
-    val stopped = snapshot.runState == com.mockingbird.location.data.RunState.STOPPED
     val presets by vm.presets.collectAsStateWithLifecycle()
     val zones by vm.zones.collectAsStateWithLifecycle()
     var removePin by remember { mutableStateOf<String?>(null) }
@@ -231,12 +232,12 @@ fun PresetsScreen(vm: AppViewModel, onLoaded: (String) -> Unit, onBack: () -> Un
                 .padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Text(if (stopped) "Select a preset to open it on the map." else "Stop simulation to change presets.", style = MaterialTheme.typography.bodyMedium)
+            Text("Select a preset to open it on the map.", style = MaterialTheme.typography.bodyMedium)
             Text("Pins and areas", style = MaterialTheme.typography.titleLarge)
             if (presets.isEmpty()) Text("No saved pins or areas yet.")
             presets.forEach { p ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f).clickable(enabled = stopped) {
+                    Column(modifier = Modifier.weight(1f).clickable {
                         if (p.area != null) {
                             vm.updateRandom(p.area, run = false)
                             onLoaded("random")
@@ -252,7 +253,7 @@ fun PresetsScreen(vm: AppViewModel, onLoaded: (String) -> Unit, onBack: () -> Un
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    TextButton(enabled = stopped, onClick = { removePin = p.id }) { Text("Delete") }
+                    TextButton(onClick = { removePin = p.id }) { Text("Delete") }
                 }
                 HorizontalDivider()
             }
@@ -261,7 +262,7 @@ fun PresetsScreen(vm: AppViewModel, onLoaded: (String) -> Unit, onBack: () -> Un
             if (routes.isEmpty()) Text("No route presets yet.")
             routes.forEach { r ->
                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f).clickable(enabled = stopped) {
+                    Column(modifier = Modifier.weight(1f).clickable {
                         vm.routeDraft.value = r.settings()
                         vm.updateRoute(r.settings())
                         onLoaded("route")
@@ -278,7 +279,7 @@ fun PresetsScreen(vm: AppViewModel, onLoaded: (String) -> Unit, onBack: () -> Un
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
-                    TextButton(enabled = stopped, onClick = { removeRoute = r.id }) { Text("Delete") }
+                    TextButton(onClick = { removeRoute = r.id }) { Text("Delete") }
                 }
                 HorizontalDivider()
             }
@@ -290,12 +291,11 @@ fun PresetsScreen(vm: AppViewModel, onLoaded: (String) -> Unit, onBack: () -> Un
 @Composable
 fun MapsScreen(vm: AppViewModel, onPlan: (GeoPoint) -> Unit, onBack: () -> Unit) {
     val streets by vm.streets.collectAsStateWithLifecycle()
-    val snapshot by vm.snapshot.collectAsStateWithLifecycle()
     var remove by remember { mutableStateOf(false) }
     var localNotice by remember { mutableStateOf("") }
     var showCoverage by rememberSaveable { mutableStateOf(false) }
     if (showCoverage) CoverageDialog(vm, { showCoverage = false },
-        if (snapshot.runState == com.mockingbird.location.data.RunState.STOPPED) onPlan else null)
+        onPlan)
     var message by remember { mutableStateOf("Local archives add detail wherever they have coverage.") }
     var archives by remember { mutableStateOf(vm.listArchives()) }
     val scope = rememberCoroutineScope()
@@ -357,7 +357,7 @@ fun MapsScreen(vm: AppViewModel, onPlan: (GeoPoint) -> Unit, onBack: () -> Unit)
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text("World map included", style = MaterialTheme.typography.titleLarge)
-            Text("Browse countries, 34,319 cities, lakes and major roads without a connection. Use the World button on any editable map.")
+            Text("Use World to search countries, states, provinces and towns offline. The overview includes regional roads across Tennessee.")
             val regions = vm.atlas.regions
             Text("Streets and trails", style = MaterialTheme.typography.titleLarge)
             Text("${regions.size} built-in areas in ${regions.distinctBy { it.code }.size} countries. Zoom in to see street names, dotted paths and mint cycleways.")
@@ -380,7 +380,7 @@ fun MapsScreen(vm: AppViewModel, onPlan: (GeoPoint) -> Unit, onBack: () -> Unit)
                     style = MaterialTheme.typography.bodySmall)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     androidx.compose.material3.FilledTonalButton(
-                        enabled = snapshot.runState == com.mockingbird.location.data.RunState.STOPPED && !importing,
+                        enabled = !importing,
                         onClick = { onPlan(area.center) }) { Text("New route here") }
                     TextButton(enabled = !importing, onClick = { remove = true }) { Text("Remove") }
                 }
