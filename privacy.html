@@ -6,15 +6,15 @@
   <meta name="description" content="How Mockingbird for Android uses and stores location and settings.">
   <title>Mockingbird Privacy Policy | A.Insiders</title>
   <style>
-    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #101915; color: #eef4ef; }
-    body { margin: 0; }
+    :root { color-scheme: dark; font-family: system-ui, sans-serif; background: #090d13; color: #f0f6ff; }
+    body { margin: 0; overflow-wrap: anywhere; }
     main { max-width: 43rem; margin: 0 auto; padding: clamp(1.25rem, 5vw, 4rem); }
-    header { border-bottom: 1px solid #406457; padding-bottom: 1.5rem; }
-    h1 { font: bold clamp(2rem, 6vw, 3.25rem)/1.12 Georgia, serif; margin: .6rem 0; }
+    header { border-bottom: 1px solid #284157; padding-bottom: 1.5rem; }
+    h1 { font: bold clamp(2rem, 6vw, 2.65rem)/1.12 Georgia, serif; margin: .6rem 0; text-wrap: balance; }
     h2 { font-size: 1.2rem; margin: 1.85rem 0 .45rem; }
-    p { margin: 0; line-height: 1.65; color: #d2e1d9; }
-    .brand, a { color: #8bd9bf; }
-    a:focus-visible { outline: 2px solid #f7c96f; outline-offset: 3px; }
+    p { margin: 0; line-height: 1.65; color: #c2d5e6; }
+    .brand, a { color: #45c1ff; }
+    a:focus-visible { outline: 2px solid #ffda74; outline-offset: 3px; }
   </style>
 </head>
 <body>
@@ -22,11 +22,12 @@
   <header>
     <p class="brand">A.Insiders</p>
     <h1>Mockingbird Privacy Policy</h1>
-    <p>Effective December 29, 2026</p>
+    <p>Effective January 1, 2027</p>
+    <p>This policy covers Mockingbird 1.2.14 for Android. In the previous 1.2.8 release, state downloads were unavailable and Android device transfer could include saved items.</p>
   </header>
   <section>
     <h2>Location on this device</h2>
-    <p>Mockingbird is an Android location simulation tool from A.Insiders. When you grant location access, the app reads device location to center the map, display your current position and detect entry into a zone you have armed. Zone entry requires precise location. The app does not keep a history of device location readings.</p>
+    <p>Mockingbird is an Android location simulation tool from A.Insiders. When you grant location access, the app reads device location to center the map, display your current position and detect entry into and exit from enabled zones. Zone monitoring requires precise location. If you allow automatic GPS checks, other apps may briefly see your real location while the simulation releases GPS. The app does not keep a history of device location readings.</p>
   </section>
   <section>
     <h2>Simulated location</h2>
@@ -34,7 +35,12 @@
   </section>
   <section>
     <h2>Saved data and files</h2>
-    <p>Pins, routes, zones and preferences stay in app storage. Maps and routing run offline. If you import map or route files, Mockingbird uses only the files you select. The app excludes its location presets from Android cloud backup. Android device-to-device transfer may move your saved library if you choose to migrate it.</p>
+    <p>Saved pins, routes, zones, simulation settings, installed state maps and internal copies of imported OSM streets are encrypted locally. Android Keystore protects the key on this device. Supported 64-bit Android 11 and newer devices also use StillSeal. This data is excluded from cloud backup and device transfer. Removing the app or losing the device key makes this local library unavailable. Raster archives, connected PMTiles and your original files are outside this encrypted library.</p>
+  </section>
+  <section>
+    <h2>Optional map downloads</h2>
+    <p>Mockingbird uses the Internet permission to request optional state maps. When you tap a state to download it or choose Update map, Android Download Manager contacts download.geofabrik.de over HTTPS. The provider receives your IP address, the requested state, and the Mockingbird app name, package and version. These requests contain no GPS coordinates, search text or saved locations. Mockingbird removes the temporary map file after processing or cancellation. Map browsing, search, routing and simulations work offline. The app does not request automatic updates or change your device’s network settings.</p>
+    <p>According to <a href="https://www.geofabrik.de/geofabrik/imprint.html">Geofabrik’s privacy statement</a>, the provider retains access logs for 90 days to diagnose problems, prevent abuse and measure usage. These records include a partial IP address, the requested file, time, client information and response status. The provider may keep aggregate counts longer. These logs are separate from the data you can remove in Mockingbird.</p>
   </section>
   <section>
     <h2>Optional device features</h2>
